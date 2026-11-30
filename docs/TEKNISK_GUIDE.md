@@ -211,7 +211,7 @@ Färdiga kodändringar testas och pushas enbart till den aktiva arbetsgrenen
 (`arena/ff88fe29-folderforge`), aldrig via merge till `main`.
 Vid varje kodförändring uppdateras den publicerade GitHub-releasen och markeras
 som **Latest** så att appen jämför appfilerna med SHA-256 via uppdateraren.
-Senaste version: **v0.0.9**. Se RELEASE_NOTES.md för ändringslista.
+Senaste version: **v0.0.10**. Se RELEASE_NOTES.md för ändringslista.
 
 ## År i projektnamnet
 
@@ -414,9 +414,9 @@ i uppdateringsstatus/felloggen; välj **Sök uppdatering nu** för ett nytt
 installationsförsök. Windows-omstarten behöver verifieras på Windows.
 
 
-## Datumarkiv för den vanliga loggen
+## Datumarkiv för app- och uppdateringsloggen
 
-`logs/folderforge.log` behåller dagens poster. Alla poster med äldre
+`logs/folderforge.log` och `logs/folderforge-update.log` behåller dagens poster. Alla poster med äldre
 lokalt kalenderdatum flyttas till `logs/archive/ÅÅÅÅ-MM-DD/`, även om
 flera datum blandats i en äldre logg. För den 4 november 2026 arkiveras
 alltså den 3 november och tidigare datum. Traceback och fortsättningsrader

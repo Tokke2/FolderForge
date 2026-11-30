@@ -39,8 +39,9 @@ class DiagnosticsDialog(QDialog):
         layout.setSpacing(8)
 
         notice = QLabel(
-            'Aktiv fellogg (logs/folderforge-errors.log) och komplett applogg (logs/folderforge.log).\n'
-            'Gårdagens applogg arkiveras dagligen och arkiv äldre än 7 dagar raderas automatiskt.\n'
+            'Komplett applogg (logs/folderforge.log), uppdateringslogg (logs/folderforge-update.log) '
+            'och aktiv fellogg (logs/folderforge-errors.log).\n'
+            'Äldre dagars app- och uppdateringsloggar arkiveras och rensas efter 7 dagar.\n'
             'När ett fel har åtgärdats kan du rensa bort valt fel eller alla åtgärdade fel ur felloggen.\n'
             'Tips: Klicka på kolumnrubrikerna för att sortera eller dra rubrikerna för att flytta kolumner.'
         )

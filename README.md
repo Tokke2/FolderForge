@@ -2,7 +2,7 @@
   <img src="Icon/folderforge-logo.png" alt="FolderForge" width="440">
 </p>
 <p align="center"><b>Skapa projektmappar med rätt struktur – på några sekunder.</b></p>
-<p align="center">Windows · macOS · Linux &nbsp; | &nbsp; v0.0.9</p>
+<p align="center">Windows · macOS · Linux &nbsp; | &nbsp; v0.0.10</p>
 
 ## Vad gör appen?
 
@@ -27,7 +27,7 @@
 
 ## Kom igång
 
-1. [Hämta senaste v0.0.9](https://github.com/Tokke2/FolderForge/releases/latest) → **Source code (zip)**.
+1. [Hämta senaste v0.0.10](https://github.com/Tokke2/FolderForge/releases/latest) → **Source code (zip)**.
 2. Packa upp **hela** mappen till en plats där du har skrivbehörighet.
 3. Appen kräver **Python 3.11+ med PySide6 (Qt)** och paketen i `requirements.txt`.
    Om Python saknas kan startfilen erbjuda installation enligt nedan. Extra apppaket installeras inte av startfilen.
@@ -170,7 +170,7 @@ Det lokala GUI-provet väljer bara bland redan installerade tolkar. Ingen
 nedladdning, paketinstallation eller uppgradering körs automatiskt.
 Tkinter behövs endast för det uttryckliga Tk-reservvalet, inte för Qt.
 Om appen inte kan öppnas kan dess uppdateringsknapp inte användas:
-packa i så fall upp appfilerna från v0.0.9 manuellt och **behåll `data/`**.
+packa i så fall upp appfilerna från v0.0.10 manuellt och **behåll `data/`**.
 
 ## Felsökning
 
@@ -182,7 +182,7 @@ packa i så fall upp appfilerna från v0.0.9 manuellt och **behåll `data/`**.
   egna ikoner ändrar inte systemets delade Python-programfil.
 
 [Mer om funktioner, tangentbord och felsökning](docs/TEKNISK_GUIDE.md) ·
-[Ändringar i v0.0.9](RELEASE_NOTES.md)
+[Ändringar i v0.0.10](RELEASE_NOTES.md)
 
 © 2026 **Rickard Längkvist**
 
@@ -247,7 +247,9 @@ misslyckad projektåtgärd. Utförliga loggar aktiveras separat under Hjälp.
 
 - `logs/startup-diagnostics.json`: senaste startfasen, Python-/paketversioner och appfilernas kontrollsummor.
 - `logs/folderforge-errors.log`: separat fellogg tills felen hanteras.
-- `logs/folderforge.log`: vanlig logg; tidigare dagar arkiveras.
+- `logs/folderforge.log`: komplett dagslogg; tidigare dagar arkiveras.
+- `logs/folderforge-update.log`: dagens uppdateringshändelser; tidigare dagar arkiveras.
+- Arkiv rensas efter sju dagar. Olösta fel finns kvar i felloggen tills de kan markeras som åtgärdade.
 - Export skapar en **lokal ZIP**, efter godkännande. Ingenting skickas automatiskt.
   Kontrollera filen innan du delar den: vanliga loggar kan innehålla sökvägar och projektnamn.
 - På Linux kräver Qt en fungerande grafikmiljö och Qt:s systembibliotek. Vid fel

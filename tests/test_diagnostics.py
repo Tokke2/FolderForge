@@ -22,6 +22,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.logs.mkdir()
         self.errors = self.logs / 'folderforge-errors.log'
         for name, value in [('LOG_DIR', self.logs), ('LOG_FILE', self.logs / 'folderforge.log'),
+                            ('UPDATE_LOG_FILE', self.logs / 'folderforge-update.log'),
                             ('ERROR_LOG_FILE', self.errors), ('_debug_until', 0)]:
             context = patch.object(logg, name, value)
             context.start()
@@ -41,6 +42,15 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(same['count'], 2)
         self.assertEqual(same['first'], '2026-11-02 12:00:00')
         self.assertEqual(same['last'], '2026-11-04 12:00:00')
+
+    def test_auto_resolve_keeps_other_errors_from_same_module(self):
+        self.write('Projektet kunde inte skapas', module='qt.projects')
+        self.write('Ångra/radering stoppades', module='qt.projects')
+        self.assertEqual(logg.resolve_matching_errors(
+            modules=('qt.projects',), text_contains='Projektet kunde inte skapas'), 1)
+        active = self.errors.read_text(encoding='utf-8')
+        self.assertNotIn('Projektet kunde inte skapas', active)
+        self.assertIn('Ångra/radering stoppades', active)
 
     def test_modules_and_exception_details_not_conflated(self):
         self.write('failure', module='a')

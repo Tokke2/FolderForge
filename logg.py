@@ -5,7 +5,8 @@ logg.py — hela appens loggning, samlad på ett ställe.
 
 Bröts ut ur folder.pyw (modularisering). Innehåller:
   * LOG_FILE            — fullständig logg
-  * ERROR_LOG_FILE      — samlade varningar/fel från alla appmoduler
+  * UPDATE_LOG_FILE     — dagens uppdateringshändelser
+  * ERROR_LOG_FILE      — samlade olösta varningar/fel från alla appmoduler
   * init_logging()      — dagsarkiv + beständig fellogg + konsoll, idempotent
   * kraschloggning      — sys.excepthook + threading.excepthook
 
@@ -38,6 +39,7 @@ from settings import APP_NAME, APP_VERSION, LOG_DIR
 
 # Loggfilens sökväg — härledd ur LOG_DIR i settings.py (sektion 2).
 LOG_FILE: Final[Path] = LOG_DIR / "folderforge.log"
+UPDATE_LOG_FILE: Final[Path] = LOG_DIR / "folderforge-update.log"
 ERROR_LOG_FILE: Final[Path] = LOG_DIR / "folderforge-errors.log"
 LEGACY_LOG_DIR: Final[Path] = LOG_DIR.parent / "data" / "logs"
 ARCHIVE_RETENTION_DAYS: Final[int] = 7
@@ -240,6 +242,7 @@ class DailyArchiveHandler(logging.Handler):
         with _locked_logs(self.path.parent):
             for source in [self.path, *sorted(self.path.parent.glob(self.path.name + ".[0-9]*"))]:
                 _archive_general(source, today)
+            self.path.touch(exist_ok=True)
             prune_archived_logs(self.path.parent, today)
             self.day = today
 
@@ -252,7 +255,7 @@ class DailyArchiveHandler(logging.Handler):
                 day = datetime.fromtimestamp(record.created).date()
                 target = self.path
                 if day < local_today():
-                    target = self.path.parent / "archive" / day.isoformat() / "folderforge-late.log"
+                    target = self.path.parent / "archive" / day.isoformat() / (self.path.stem + "-late.log")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("a", encoding="utf-8") as stream:
                     stream.write(self.format(record) + "\n")
@@ -426,6 +429,14 @@ def init_logging() -> None:
     except Exception:
         _logger.error("Kunde inte öppna eller arkivera den vanliga loggen", exc_info=True)
 
+    try:
+        updates = DailyArchiveHandler(UPDATE_LOG_FILE)
+        updates.setFormatter(fmt)
+        updates.addFilter(UpdateLogFilter())
+        rot.addHandler(updates)
+    except Exception:
+        _logger.error("Kunde inte öppna eller arkivera uppdateringsloggen", exc_info=True)
+
     if sys.stderr is not None and getattr(sys.stderr, "isatty", lambda: False)():
         # Detached launch stderr is the error file, not an interactive console.
         kons = logging.StreamHandler()
@@ -505,6 +516,14 @@ def enable_detailed_logging(minutes=15):
 def detailed_logging_remaining():
     import time
     return max(0, int(_debug_until - time.monotonic()))
+
+
+class UpdateLogFilter(logging.Filter):
+    """Uppdaterarens moduler och dedikerade uppdateringstrådar, inte övriga loggar."""
+    def filter(self, record):
+        return (record.name == 'updater' or record.name.startswith('updater.')
+                or record.name == 'qt.update' or record.name.startswith('qt.update.')
+                or record.threadName in {'release-updater', 'manual-release-check'})
 
 
 class LibraryNoiseFilter(logging.Filter):
@@ -648,7 +667,7 @@ def export_diagnostic_package(destination, display_info=None):
                             and path.resolve().is_relative_to(LOG_DIR.resolve()))
                 archives = sorted((p for p in (LOG_DIR / 'archive').rglob('*.log') if safe_log(p)),
                                   key=lambda p: p.stat().st_mtime, reverse=True)[:3]
-                for path in [LOG_FILE, ERROR_LOG_FILE, LOG_DIR / "startup-diagnostics.json", *archives]:
+                for path in [LOG_FILE, UPDATE_LOG_FILE, ERROR_LOG_FILE, LOG_DIR / "startup-diagnostics.json", *archives]:
                     if not safe_log(path):
                         continue
                     size = path.stat().st_size

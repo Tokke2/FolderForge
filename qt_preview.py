@@ -369,12 +369,13 @@ def run(window_factory=None, production=False):
                         return
                     if not tray.isVisible():
                         raise RuntimeError('Tray-ikonen är inte redo')
-                confirm_startup(ROOT)
-                try:
-                    from logg import resolve_matching_errors
-                    resolve_matching_errors(modules=('qt.update', 'updater'))
-                except Exception:
-                    pass
+                confirmed = confirm_startup(ROOT)
+                if confirmed:
+                    try:
+                        from logg import resolve_matching_errors
+                        resolve_matching_errors(modules=('qt.update',), text_contains='Startbekräftelse misslyckades')
+                    except Exception:
+                        pass
                 save_startup_report(ROOT, 'ready')
                 log.info('FolderForge redo i systemfältet (pid=%d)', os.getpid())
             except Exception as exc:

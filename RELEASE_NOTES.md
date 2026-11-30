@@ -1,3 +1,12 @@
+# FolderForge v0.0.10
+
+## Ändringar i v0.0.10
+- **Tre loggfiler:** Komplett applogg, uppdateringslogg för dagens uppdateringshändelser samt en beständig fellogg med olösta fel. Dagsloggar arkiveras och arkiven rensas efter sju dagar.
+- **Säkrare felrensning:** Automatisk rensning avgränsas till motsvarande åtgärd; startbekräftelse rensar inte uppdateringsfel vid en vanlig start.
+- **Regler och idéer:** Automatisk omstart och logguppdelningen är dokumenterade i de synkroniserade agentinstruktionerna.
+
+---
+
 # FolderForge v0.0.9
 
 ## Ändringar i v0.0.9

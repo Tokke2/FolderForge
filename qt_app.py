@@ -421,7 +421,7 @@ class ProjectDialog(QDialog):
             self.reset_fields_for_next()
             try:
                 from logg import resolve_matching_errors
-                resolve_matching_errors(modules=('qt.projects',))
+                resolve_matching_errors(modules=('qt.projects',), text_contains='Projektet kunde inte skapas')
             except Exception:
                 pass
             self.window.select_profile(self.template.currentText())
@@ -1330,7 +1330,7 @@ class QtWindow(PreviewWindow):
             action_msg = 'uppdaterades (sparades över)' if overwrote else 'skapades'
             try:
                 from logg import resolve_matching_errors
-                resolve_matching_errors(modules=('qt.profiles', 'qt.templates'))
+                resolve_matching_errors(modules=('qt.templates',), text_contains='Mall kunde inte sparas')
             except Exception:
                 pass
             self.statusBar().showMessage(f'Profilen "{name}" {action_msg}')
@@ -1671,7 +1671,7 @@ class QtWindow(PreviewWindow):
             action_msg = 'uppdaterades (sparades över)' if overwrote else 'skapades'
             try:
                 from logg import resolve_matching_errors
-                resolve_matching_errors(modules=('qt.profiles', 'qt.templates'))
+                resolve_matching_errors(modules=('qt.profiles',), text_contains='Profil kunde inte sparas')
             except Exception:
                 pass
             self.statusBar().showMessage(f'Profilen "{name}" {action_msg}')

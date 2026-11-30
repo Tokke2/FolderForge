@@ -23,6 +23,7 @@ class ErrorLogTests(unittest.TestCase):
         for obj, name, value in [(logg, 'LOG_DIR', self.folder),
                                  (logg, 'LEGACY_LOG_DIR', self.folder / 'old-logs'),
                                  (logg, 'LOG_FILE', self.folder / 'folderforge.log'),
+                                 (logg, 'UPDATE_LOG_FILE', self.folder / 'folderforge-update.log'),
                                  (logg, 'ERROR_LOG_FILE', self.folder / 'folderforge-errors.log'),
                                  (logg, '_initierad', False),
                                  (sys, 'stderr', None), (sys, 'excepthook', sys.excepthook),
@@ -54,6 +55,38 @@ class ErrorLogTests(unittest.TestCase):
             self.assertIn('error ' + name, text)
             self.assertIn('[' + name + ':', text)
         self.assertIn('ordinary updater', (self.folder / 'folderforge.log').read_text())
+
+    def test_three_active_logs_and_update_filter(self):
+        logg.init_logging()
+        self.assertEqual({p.name for p in self.folder.glob('*.log')},
+                         {'folderforge.log', 'folderforge-update.log', 'folderforge-errors.log'})
+        logging.getLogger('updater').info('checking release')
+        logging.getLogger('qt.update').warning('update failed')
+        logging.getLogger('qt.projects').error('project failed')
+        complete = logg.LOG_FILE.read_text(encoding='utf-8')
+        updates = logg.UPDATE_LOG_FILE.read_text(encoding='utf-8')
+        errors = self.read_errors()
+        self.assertIn('checking release', complete)
+        self.assertIn('project failed', complete)
+        self.assertIn('checking release', updates)
+        self.assertIn('update failed', updates)
+        self.assertNotIn('project failed', updates)
+        self.assertIn('update failed', errors)
+        self.assertIn('project failed', errors)
+        self.assertNotIn('checking release', errors)
+
+    def test_update_log_archives_without_touching_unresolved_errors(self):
+        from datetime import date
+        old = '2026-11-03 23:59:59 INFO    update yesterday\n'
+        current = '2026-11-04 00:00:00 INFO    update today\n'
+        logg.UPDATE_LOG_FILE.write_text(old + current, encoding='utf-8')
+        logg.ERROR_LOG_FILE.write_text('2026-11-03 12:00:00 ERROR unresolved\n', encoding='utf-8')
+        with patch.object(logg, 'local_today', return_value=date(2026, 11, 4)):
+            handler = logg.DailyArchiveHandler(logg.UPDATE_LOG_FILE)
+            self.addCleanup(handler.close)
+        self.assertEqual(logg.UPDATE_LOG_FILE.read_text(), current)
+        self.assertIn('update yesterday', self.archive_contents())
+        self.assertIn('unresolved', self.read_errors())
 
     def test_exception_traceback_included(self):
         logg.init_logging()
