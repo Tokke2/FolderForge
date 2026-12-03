@@ -73,6 +73,8 @@ def button(layout, text, callback, icon_name=None, icon_registry=None):
 def card_frame():
     frame = QFrame()
     frame.setObjectName('projectCard')
+    # Allow cards to stack on narrow screens without forcing a wider window.
+    frame.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
     body = QVBoxLayout(frame)
     body.setContentsMargins(14, 12, 14, 12)
     body.setSpacing(8)
@@ -674,10 +676,12 @@ class QtWindow(PreviewWindow):
         hist_right_body.addStretch(1)
         hist_grid.addWidget(hist_right, 0, 1)
         history.addLayout(hist_grid, 1)
+        self._responsive_grids = [(hist_grid, hist_left, hist_right, (3, 2))]
 
         self.template_page()
         self.export_page()
         self.settings_page()
+        self.reflow_secondary_pages(force=True)
 
         self.menuBar().clear()
         file_menu = self.menuBar().addMenu('Arkiv')
@@ -920,6 +924,8 @@ class QtWindow(PreviewWindow):
                 self._footer_compact = compact
         if hasattr(self, '_project_cards'):
             self.reflow_home()
+        if hasattr(self, '_responsive_grids'):
+            self.reflow_secondary_pages()
         if hasattr(self, '_placement_timer'):
             self._placement_timer.start(500)
 
@@ -944,6 +950,19 @@ class QtWindow(PreviewWindow):
         for n, card in enumerate(self._project_cards):
             self._home_grid.addWidget(card, n // columns, n % columns)
         self._home_columns = columns
+
+    def reflow_secondary_pages(self, force=False):
+        """Stack page cards on narrow windows or at large text scales."""
+        factor = int(self.workspace.config.text_size.rstrip('%')) / 100
+        columns = 2 if self.width() >= round(1000 * factor) else 1
+        if not force and columns == getattr(self, '_secondary_columns', None):
+            return
+        for grid, left, right, weights in self._responsive_grids:
+            grid.addWidget(left, 0, 0)
+            grid.addWidget(right, 0 if columns == 2 else 1, 1 if columns == 2 else 0)
+            grid.setColumnStretch(0, weights[0] if columns == 2 else 1)
+            grid.setColumnStretch(1, weights[1] if columns == 2 else 0)
+        self._secondary_columns = columns
 
     def refresh_profile_path(self):
         try:
@@ -1302,6 +1321,9 @@ class QtWindow(PreviewWindow):
         right_body.addWidget(self.structure, 1)
         grid.addWidget(right_card, 0, 1)
         layout.addLayout(grid, 1)
+        self._responsive_grids.append((grid, left_card, right_card, (2, 3)))
+        self.structure.setAccessibleName('Profilens mappstruktur')
+        self.structure.setMinimumHeight(140)
 
         self.templates.currentTextChanged.connect(self._load_template_into_editor)
         self._load_template_into_editor(self.templates.currentText())
@@ -1388,6 +1410,8 @@ class QtWindow(PreviewWindow):
         button(top_bar, 'Spara text…', save, 'save', self._action_icons)
         body.addLayout(top_bar)
         self.export_text = QPlainTextEdit()
+        self.export_text.setAccessibleName('Exporterad mappstruktur')
+        self.export_text.setMinimumHeight(140)
         self.export_text.setReadOnly(True)
         self._mono_editors.append(self.export_text)
         body.addWidget(self.export_text, 1)
@@ -1488,6 +1512,7 @@ class QtWindow(PreviewWindow):
         display_body.addStretch(1)
         gen_grid.addWidget(display_card, 0, 1)
         general_outer.addLayout(gen_grid, 1)
+        self._responsive_grids.append((gen_grid, storage_card, display_card, (1, 1)))
 
         def save():
             if not self.root_edit.text().strip():
@@ -1567,7 +1592,10 @@ class QtWindow(PreviewWindow):
         self.settings_profile_structure = QPlainTextEdit()
         self._mono_editors.append(self.settings_profile_structure)
         prof_right_body.addWidget(self.settings_profile_structure, 1)
+        self.settings_profile_structure.setAccessibleName('Mappstruktur för profil i Inställningar')
+        self.settings_profile_structure.setMinimumHeight(140)
         prof_grid.addWidget(prof_right, 0, 1)
+        self._responsive_grids.append((prof_grid, prof_left, prof_right, (2, 3)))
 
         self.settings_profile_picker.currentTextChanged.connect(self._load_settings_profile)
         self.settings_profile_structure.textChanged.connect(self._update_settings_profile_summary)
@@ -1631,6 +1659,7 @@ class QtWindow(PreviewWindow):
         button(hk_right_body, 'Återställ standardkombination i fältet', reset_hotkey, 'undo', self._action_icons)
         hk_right_body.addStretch(1)
         hk_grid.addWidget(hk_right, 0, 1)
+        self._responsive_grids.append((hk_grid, hk_left, hk_right, (1, 1)))
         hk_layout.addLayout(hk_grid)
         hk_layout.addStretch(1)
 
@@ -1836,6 +1865,7 @@ class QtWindow(PreviewWindow):
         self.theme_toggle.setToolTip('Växla till ljust tema' if dark else 'Växla till mörkt tema')
         QTimer.singleShot(0, lambda: self.tabs.reflow(force=True))
         QTimer.singleShot(0, lambda: self.reflow_home(force=True))
+        QTimer.singleShot(0, lambda: self.reflow_secondary_pages(force=True))
 
     def save_settings(self):
         try:

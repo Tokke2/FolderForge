@@ -173,6 +173,20 @@ def verify_live_updater(tag: str, expected_sha: str) -> None:
     raise SystemExit(f"FEL vid live-verifiering av releasen: {last_err}")
 
 
+def verify_default_branch_head(active_branch: str, head_sha: str) -> None:
+    """Never publish an old or non-default commit, including delayed CI jobs."""
+    info = run_cmd(["gh", "api", f"repos/{REPO}", "--jq", ".default_branch"])
+    default_branch = info.stdout.strip()
+    if not default_branch or default_branch == "main":
+        raise SystemExit("FEL: Standardbranchen måste vara en befintlig icke-main-branch.")
+    if active_branch not in (default_branch, "HEAD"):
+        raise SystemExit(f"FEL: Aktiv branch {active_branch} är inte standardbranchen {default_branch}.")
+    remote_sha = run_cmd(["gh", "api", f"repos/{REPO}/git/ref/heads/{default_branch}",
+                          "--jq", ".object.sha"]).stdout.strip()
+    if head_sha != remote_sha:
+        raise SystemExit(f"FEL: {head_sha} är inte standardbranchens aktuella commit {remote_sha}.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sha", help="Explicit commit-SHA (används av CI workflow_run)")
@@ -181,7 +195,7 @@ def main() -> None:
 
     active_branch, detected_sha = ensure_not_main_and_clean(skip_clean_check=args.skip_clean_check)
     head_sha = args.sha or detected_sha
-    sync_standard_branch(active_branch)
+    verify_default_branch_head(active_branch, head_sha)
     tag = sync_tag_and_release(head_sha)
     verify_live_updater(tag, head_sha)
 

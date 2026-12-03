@@ -162,6 +162,15 @@ def main():
                 functional.reflow_home(force=True)
                 assert functional._home_columns == columns, (width, functional._home_columns)
                 assert functional._home_grid.count() == 2
+            # Every two-card page switches between wide and stacked layouts.
+            for width, expected in ((1100, 2), (760, 1), (1100, 2)):
+                functional.resize(width, 700)
+                QTest.qWait(50)
+                functional.reflow_secondary_pages(force=True)
+                assert functional._secondary_columns == expected
+                for grid, left, right, _ in functional._responsive_grids:
+                    assert grid.getItemPosition(grid.indexOf(left))[:2] == (0, 0)
+                    assert grid.getItemPosition(grid.indexOf(right))[:2] == ((0, 1) if expected == 2 else (1, 0))
             ws.config.text_size = '150%'
             functional.apply_accessibility()
             functional.resize(1100, 700)

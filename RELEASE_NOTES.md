@@ -1,3 +1,12 @@
+# FolderForge v0.0.11
+
+## Ändringar i v0.0.11
+- **Bättre layout för smala fönster och större text:** Historik, Mallar, Inställningar och Snabbtangent växlar mellan två kolumner och en staplad layout. Struktur- och exportfält har tydliga tillgänglighetsnamn och minsta höjd.
+- **Release från standardbranch:** Releaseverktyget avvisar en annan eller inaktuell commit och ändrar inte längre branchinställningar automatiskt.
+- **Projektregler och förslag:** Synkroniserade regler och förslagsregister på GitHub.
+
+---
+
 # FolderForge v0.0.10
 
 ## Ändringar i v0.0.10
