@@ -1,3 +1,11 @@
+# FolderForge v0.0.12
+
+## Ändringar i v0.0.12
+- **Tydligare gränssnitt:** Gemensamma sidrubriker, förbättrad kontrast i rullistor och mer flexibla snabbval och knappar i projekt- och felsökningsdialoger på smala skärmar.
+- **Skarpare logotyp och ikoner:** Förfinad mappsymbol, tydligare träddetaljer och enhetliga vektorikoner; matchande appikoner och redigerbart SVG-original för tryck ingår.
+
+---
+
 # FolderForge v0.0.11
 
 ## Ändringar i v0.0.11

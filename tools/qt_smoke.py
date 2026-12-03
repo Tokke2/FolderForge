@@ -188,6 +188,13 @@ def main():
             functional.open_project()
             dialog = functional.dialog
             assert set(dialog.damage_buttons) == {'STENSKOTT', 'VINDRUTA', 'SIDORUTA', 'BAKRUTA'}
+            dialog.damage_actions.resize(220, 100)
+            dialog.damage_actions.reflow(force=True)
+            assert dialog.damage_actions.columns < 4, 'Damage choices must wrap in a narrow dialog'
+            dialog.damage_actions.resize(1200, 100)
+            dialog.damage_actions.reflow(force=True)
+            assert dialog.damage_actions.columns == 4
+            assert all(not b.text().startswith('…') for b in dialog.damage_buttons.values())
             dialog.name.setText('abc123')
             dialog.damage_buttons['SIDORUTA'].click()
             assert 'SIDORUTA' in dialog.name.text().upper()
@@ -266,6 +273,13 @@ def main():
             diagnostics = DiagnosticsDialog(functional)
             assert diagnostics.table.isSortingEnabled()
             assert diagnostics.table.horizontalHeader().sectionsMovable()
+            for actions in (diagnostics.issue_actions, diagnostics.log_actions):
+                actions.resize(240, 200)
+                actions.reflow(force=True)
+                assert actions.columns < len(actions.controls), 'Actions should wrap on small screens'
+                actions.resize(1800, 200)
+                actions.reflow(force=True)
+                assert actions.columns == len(actions.controls)
             assert callable(getattr(diagnostics, 'resolve_all', None))
             diagnostics.system_check()
             assert 'qt_version' in diagnostics.details.toPlainText()

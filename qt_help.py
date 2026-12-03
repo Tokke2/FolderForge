@@ -8,10 +8,10 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QComboBox, QDialog, QDialogButtonBox,
     QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
     QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem,
-    QVBoxLayout,
+    QScrollArea, QVBoxLayout, QWidget,
 )
 
-from qt_preview import fit_to_screen
+from qt_preview import ResponsiveActions, fit_to_screen
 
 
 class _NumericTableItem(QTableWidgetItem):
@@ -35,8 +35,17 @@ class DiagnosticsDialog(QDialog):
         self.issues = []
         self.visible = []
         self.current_id = None
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(12, 10, 12, 10)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(2, 2, 2, 2)
         layout.setSpacing(8)
+        scroll.setWidget(content)
+        outer.addWidget(scroll, 1)
 
         notice = QLabel(
             'Komplett applogg (logs/folderforge.log), uppdateringslogg (logs/folderforge-update.log) '
@@ -63,6 +72,8 @@ class DiagnosticsDialog(QDialog):
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
+        self.table.setMinimumHeight(150)
+        self.table.setAccessibleName('Aktiva fel')
         self.table.verticalHeader().setVisible(False)
         hdr = self.table.horizontalHeader()
         hdr.setSectionsMovable(True)
@@ -83,6 +94,8 @@ class DiagnosticsDialog(QDialog):
 
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
+        self.details.setMinimumHeight(110)
+        self.details.setAccessibleName('Detaljer för markerat fel')
         mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
         mono.setStyleStrategy(QFont.PreferAntialias | QFont.PreferQuality)
         self.details.setFont(mono)
@@ -97,7 +110,7 @@ class DiagnosticsDialog(QDialog):
         self.query.textChanged.connect(self.filter)
         self.level.currentTextChanged.connect(self.filter)
 
-        action_row_1 = QHBoxLayout()
+        action_row_1 = ResponsiveActions()
         for title, callback in [
             ('Uppdatera', self.refresh),
             ('Markera valt fel åtgärdat…', self.resolve),
@@ -105,10 +118,11 @@ class DiagnosticsDialog(QDialog):
         ]:
             btn = QPushButton(title)
             btn.clicked.connect(callback)
-            action_row_1.addWidget(btn)
-        layout.addLayout(action_row_1)
+            action_row_1.addButton(btn)
+        layout.addWidget(action_row_1)
+        self.issue_actions = action_row_1
 
-        action_row_2 = QHBoxLayout()
+        action_row_2 = ResponsiveActions()
         for title, callback in [
             ('Öppna fellogg', self._open_error_log),
             ('Öppna applogg', self._open_app_log),
@@ -117,12 +131,13 @@ class DiagnosticsDialog(QDialog):
         ]:
             btn = QPushButton(title)
             btn.clicked.connect(callback)
-            action_row_2.addWidget(btn)
-        layout.addLayout(action_row_2)
+            action_row_2.addButton(btn)
+        layout.addWidget(action_row_2)
+        self.log_actions = action_row_2
 
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
         buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        outer.addWidget(buttons)
 
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.CoarseTimer)

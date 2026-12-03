@@ -9,7 +9,8 @@ from PySide6.QtCore import QEvent, QTimer, Qt, QObject, QPointF
 from PySide6.QtGui import QAction, QIcon, QWheelEvent, QGuiApplication
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox,
     QFormLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton,
-    QAbstractSpinBox, QPlainTextEdit, QTextEdit, QScrollArea, QSystemTrayIcon, QVBoxLayout, QWidget)
+    QAbstractSpinBox, QPlainTextEdit, QTextEdit, QScrollArea, QSystemTrayIcon, QVBoxLayout,
+    QGridLayout, QSizePolicy, QWidget)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -56,6 +57,39 @@ def fit_to_screen(window, width, height):
     frame = window.frameGeometry()
     frame.moveCenter(area.center())
     window.move(frame.topLeft())
+
+
+class ResponsiveActions(QWidget):
+    """Knappar får en eller flera rader utifrån faktisk bredd och textstorlek."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setSpacing(6)
+        self.controls = []
+        self.columns = 0
+
+    def addButton(self, control):
+        control.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.controls.append(control)
+        self.reflow(force=True)
+
+    def reflow(self, force=False):
+        needed = max((control.sizeHint().width() for control in self.controls), default=1)
+        columns = max(1, min(len(self.controls), (max(1, self.width()) + 6) // (needed + 6)))
+        if not force and columns == self.columns:
+            return
+        for index, control in enumerate(self.controls):
+            self.grid.addWidget(control, index // columns, index % columns)
+        for col in range(max(self.columns, columns)):
+            self.grid.setColumnStretch(col, 1 if col < columns else 0)
+        self.columns = columns
+        self.updateGeometry()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.reflow()
 
 
 class ProjectPreview(QDialog):

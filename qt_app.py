@@ -23,7 +23,7 @@ from app_core import (
     build_project_name, ExistingProject, StructureEngine,
     project_year_choices, validate_project_year,
 )
-from qt_preview import PreviewWindow, fit_to_screen, install_field_wheel_guard
+from qt_preview import PreviewWindow, ResponsiveActions, fit_to_screen, install_field_wheel_guard
 from settings import (
     APP_VERSION, BASE_DIR, DAMAGE_TYPE_CHIPS, RUTA_CHOICES, LOKAL_CHOICES,
     VEHICLE_CHOICES, UI_BACKGROUND, UI_SURFACE, UI_BORDER, UI_TEXT, UI_MUTED,
@@ -103,6 +103,8 @@ def page(tabs, title):
     layout.setSpacing(10)
     scroll.setWidget(widget)
     tabs.addTab(scroll, title)
+    if title != 'Skapa':
+        layout.addWidget(label(title, 'pageHeading'))
     return layout
 
 
@@ -219,8 +221,7 @@ class ProjectDialog(QDialog):
         # Val av ruta / skadetyp (precis som i Tk/ttk-versionen, med ömsesidigt uteslutande SIDORUTA/BAKRUTA)
         chips_caption = label('Ruta / skadetyp · valfria snabbval (klicka för att lägga till eller ta bort)', 'mutedText')
         name_layout.addWidget(chips_caption)
-        chips_grid = QGridLayout()
-        chips_grid.setSpacing(6)
+        chips_grid = ResponsiveActions()
         self.damage_buttons = {}
         for idx, chip in enumerate(DAMAGE_TYPE_CHIPS):
             chip_btn = QPushButton(chip)
@@ -228,10 +229,10 @@ class ProjectDialog(QDialog):
             chip_btn.setCheckable(True)
             chip_btn.setFocusPolicy(Qt.TabFocus)
             chip_btn.clicked.connect(lambda _checked=False, c=chip: self.toggle_damage(c))
-            chips_grid.addWidget(chip_btn, 0, idx)
-            chips_grid.setColumnStretch(idx, 1)
+            chips_grid.addButton(chip_btn)
             self.damage_buttons[chip] = chip_btn
-        name_layout.addLayout(chips_grid)
+        name_layout.addWidget(chips_grid)
+        self.damage_actions = chips_grid
         body.addWidget(name_card)
 
         # Kompakt 2-kolumnskort för Fordon, Profil, Lokal och År (minimerar scroll)
@@ -267,8 +268,8 @@ class ProjectDialog(QDialog):
         body.addWidget(details_card)
 
         custom_card, custom_layout = card_frame()
-        custom_header = QHBoxLayout()
-        custom_header.addWidget(label('Tillfällig egen struktur (frivilligt – ändrar inte sparade profiler)', 'mutedText'), 1)
+        custom_layout.addWidget(label('Tillfällig egen struktur (frivilligt – ändrar inte sparade profiler)', 'cardHeading'))
+        custom_header = ResponsiveActions()
 
         def show_structure():
             dialog = QDialog(self)
@@ -325,16 +326,16 @@ class ProjectDialog(QDialog):
         inspect_btn = QPushButton('Visa struktur…')
         inspect_btn.setObjectName('secondaryAction')
         inspect_btn.clicked.connect(show_structure)
-        custom_header.addWidget(inspect_btn)
+        custom_header.addButton(inspect_btn)
         overwrite_btn = QPushButton('Spara över profil…')
         overwrite_btn.setObjectName('secondaryAction')
         overwrite_btn.clicked.connect(save_custom_over_profile)
-        custom_header.addWidget(overwrite_btn)
+        custom_header.addButton(overwrite_btn)
         manage_btn = QPushButton('Hantera profiler…')
         manage_btn.setObjectName('secondaryAction')
         manage_btn.clicked.connect(manage_profiles)
-        custom_header.addWidget(manage_btn)
-        custom_layout.addLayout(custom_header)
+        custom_header.addButton(manage_btn)
+        custom_layout.addWidget(custom_header)
         self.custom = QPlainTextEdit()
         self.custom.setFont(monospace_font())
         self.custom.setPlaceholderText('Lämna tomt för vald profil, eller klistra in ett indraget mappträd.')
@@ -1828,6 +1829,9 @@ class QtWindow(PreviewWindow):
             QLabel#updateSummary {{ color: {muted}; font-size: {round(13 * factor)}px; }}
             QPushButton:focus, QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus, QListWidget:focus, QTableWidget:focus {{ border: 2px solid {focus}; }}
             QLineEdit, QComboBox, QPlainTextEdit, QListWidget, QTableWidget {{ background: {field}; padding: 6px 8px; border: 1px solid {border}; border-radius: 7px; alternate-background-color: {alt_row}; gridline-color: {border}; }}
+            QComboBox QAbstractItemView {{ background: {field}; color: {foreground}; selection-background-color: {accent}; selection-color: white; }}
+            QCheckBox {{ spacing: 8px; padding: 3px 0; }}
+            QCheckBox:focus {{ color: {accent}; }}
             QHeaderView::section {{ background: {field}; color: {foreground}; font-weight: 700; padding: 6px 10px; border: none; border-right: 1px solid {border}; border-bottom: 2px solid {border}; }}
             QHeaderView::section:hover {{ background: {alt_row}; color: {accent}; }}
             QTableWidget::item {{ padding: 6px 8px; }}
