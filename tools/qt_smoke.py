@@ -156,6 +156,20 @@ def main():
                 assert rendered.width() >= round(24 * density), (density, rendered.size())
 
             assert not functional._global_update_button.icon().isNull()
+            assert not functional.theme_toggle.icon().isNull()
+            previous_structure = functional.structure.toPlainText()
+            functional.structure.setPlainText('Pågående osparat arbete')
+            functional.structure.document().setModified(True)
+            functional._on_screen_changed(functional.screen())
+            assert functional.structure.toPlainText() == 'Pågående osparat arbete'
+            assert functional.structure.document().isModified()
+            for width, expected_mode in ((1100, 'wide'), (760, 'medium'), (500, 'narrow'), (360, 'tiny')):
+                functional.resize(width, 700)
+                QTest.qWait(50)
+                functional._reflow_header(force=True)
+                assert functional._header_wide == expected_mode, (width, functional.width(), functional._header_wide)
+            functional.structure.setPlainText(previous_structure)
+            functional.structure.document().setModified(False)
             for width, columns in ((760, 1), (1100, 2), (500, 1)):
                 functional.resize(width, 700)
                 QTest.qWait(50)
@@ -178,6 +192,7 @@ def main():
             functional.reflow_home(force=True)
             assert functional._home_columns == 1, 'Large text needs single-column reading width'
             assert functional.tabs.buttons[0].iconSize().width() == 33
+            assert functional.history_table.verticalHeader().defaultSectionSize() >= functional.history_table.fontMetrics().height() + 16
             ws.config.text_size = '100%'
             functional.apply_accessibility()
             functional.restore()
@@ -268,7 +283,14 @@ def main():
             assert functional.history_table.isSortingEnabled()
             assert functional.history_table.horizontalHeader().sectionsMovable()
             functional.history_table.horizontalHeader().moveSection(0, 2)
-            assert (root / 'data/qt-history-columns.json').is_file()
+            functional.history_table.horizontalHeader().resizeSection(0, 240)
+            functional._save_history_columns()
+            import json
+            history_columns = json.loads((root / 'data/qt-history-columns.json').read_text(encoding='utf-8'))
+            assert history_columns['widths'][0] == 240
+            functional.history_table.horizontalHeader().resizeSection(0, 140)
+            functional._restore_history_columns()
+            assert functional.history_table.horizontalHeader().sectionSize(0) == 240
             from qt_help import DiagnosticsDialog
             diagnostics = DiagnosticsDialog(functional)
             assert diagnostics.table.isSortingEnabled()

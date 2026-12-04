@@ -37,6 +37,15 @@ class BrandAssetTests(unittest.TestCase):
         self.assertEqual(struct.unpack('<HHH', data[:6]), (0, 1, 7))
         self.assertEqual(Path('Icon/folderforge.icns').read_bytes()[:4], b'icns')
 
+    def test_small_windows_icons_have_a_size_specific_clear_mark(self):
+        from PIL import Image, ImageChops
+        with Image.open('Icon/projektmapp.ico') as ico:
+            self.assertEqual(ico.ico.sizes(), {(n, n) for n in (16, 24, 32, 48, 64, 128, 256)})
+            small = ico.ico.getimage((16, 16)).convert('RGBA')
+            large = ico.ico.getimage((256, 256)).convert('RGBA')
+            reduced = large.resize((16, 16), Image.Resampling.LANCZOS)
+            self.assertIsNotNone(ImageChops.difference(small.convert('RGB'), reduced.convert('RGB')).getbbox())
+
     def test_iconic_main_window_routes_to_tray_not_exit(self):
         tree = ast.parse(Path('folder.pyw').read_text(encoding='utf-8'))
         app = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'FolderForgeApp')

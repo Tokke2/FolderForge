@@ -63,6 +63,10 @@ NAV_SHAPES = {
         '<path d="M4 9h10.5a4.5 4.5 0 1 1 0 9H9"/>',
         '<path d="M7.5 5.5 4 9l3.5 3.5" stroke="{accent}"/>',
     ),
+    'theme': (
+        '<circle cx="12" cy="12" r="8.5"/>',
+        '<path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="{accent}" stroke="{accent}"/>',
+    ),
     'fit': (
         '<path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/>',
         '<rect x="8.5" y="8.5" width="7" height="7" rx="1" stroke="{accent}"/>',
@@ -215,8 +219,15 @@ def build(font_path):
         resized = resized.filter(ImageFilter.UnsharpMask(radius=0.8, percent=90, threshold=2))
         resized.save(root / name)
 
-    # Build crisp multi-size ICO directly from size-appropriate renders.
-    master.save(root / 'projektmapp.ico', sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    # Tiny Windows icons use the simplified tray mark instead of shrinking the
+    # detailed print logo; render each size from SVG with supersampling.
+    sizes = (16, 24, 32, 48, 64, 128, 256)
+    frames = []
+    for size in sizes:
+        source = svg(tray_mark, 256, 'FolderForge tray') if size <= 32 else symbol
+        frame = raster(source, size * 4).resize((size, size), Image.Resampling.LANCZOS)
+        frames.append(frame)
+    master.save(root / 'projektmapp.ico', sizes=[(s, s) for s in sizes], append_images=frames)
     master.save(root / 'folderforge.icns')
     bundle_icon = root.parent / 'Starta-FolderForge.app/Contents/Resources/folderforge.icns'
     if bundle_icon.parent.is_dir():

@@ -530,7 +530,8 @@ class QtWindow(PreviewWindow):
         self.fit_screen_button.clicked.connect(self.fit_window_to_screen)
         self._action_icons.append((self.fit_screen_button, 'fit'))
 
-        self.theme_toggle = QPushButton('◐')
+        self.theme_toggle = QPushButton()
+        self._action_icons.append((self.theme_toggle, 'theme'))
         self.theme_toggle.setAccessibleName('Växla ljust och mörkt tema')
         self.theme_toggle.setToolTip('Växla ljust och mörkt tema')
         self.theme_toggle.setFixedWidth(42)
@@ -647,12 +648,18 @@ class QtWindow(PreviewWindow):
         hist_hdr.setSectionsMovable(True)
         hist_hdr.setSectionsClickable(True)
         hist_hdr.setStretchLastSection(True)
-        for col in range(3):
-            hist_hdr.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        hist_hdr.setSectionResizeMode(QHeaderView.Interactive)
+        for col, width in enumerate((200, 170, 100, 280)):
+            hist_hdr.resizeSection(col, width)
         self.history_table.setSortingEnabled(True)
         self._restore_history_columns()
         hist_hdr.sectionMoved.connect(lambda *_: self._save_history_columns())
         hist_hdr.sortIndicatorChanged.connect(lambda *_: self._save_history_columns())
+        self._history_width_timer = QTimer(self)
+        self._history_width_timer.setSingleShot(True)
+        self._history_width_timer.timeout.connect(self._save_history_columns)
+        hist_hdr.sectionResized.connect(lambda logical, *_: self._history_width_timer.start(500)
+            if hist_hdr.visualIndex(logical) != hist_hdr.count() - 1 else None)
         self.history_table.itemSelectionChanged.connect(self._on_history_table_selected)
         self.history_table.cellDoubleClicked.connect(lambda _r, _c: self.open_history(self.history_list.currentItem()))
         hist_left_body.addWidget(self.history_table, 1)
@@ -773,16 +780,43 @@ class QtWindow(PreviewWindow):
         if not getattr(self, '_screen_hooked', False) and self.windowHandle() is not None:
             self._screen_hooked = True
             self.windowHandle().screenChanged.connect(self._on_screen_changed)
+            self._watch_screen(self.screen() or QApplication.primaryScreen())
         if hasattr(self, '_update_summary_timer'):
             self.refresh_update_summary(force=True)
             self._update_summary_timer.start()
 
-    def _on_screen_changed(self, _screen):
-        # Vid skärmflytt mellan olika DPI/upplösningar återskapas vektorikoner, logotyp och ramklämning direkt.
+    def _watch_screen(self, screen):
+        previous = getattr(self, '_watched_screen', None)
+        if previous is screen:
+            return
+        if previous is not None:
+            try:
+                for signal in (previous.availableGeometryChanged, previous.logicalDotsPerInchChanged):
+                    try:
+                        signal.disconnect(self._on_screen_metrics_changed)
+                    except (RuntimeError, TypeError):
+                        pass
+            except RuntimeError:
+                pass  # A disconnected monitor's QScreen may already be deleted.
+        self._watched_screen = screen
+        if screen is not None:
+            screen.availableGeometryChanged.connect(self._on_screen_metrics_changed)
+            screen.logicalDotsPerInchChanged.connect(self._on_screen_metrics_changed)
+
+    def _on_screen_metrics_changed(self, *_args):
+        self._on_screen_changed(self.screen() or QApplication.primaryScreen())
+
+    def _on_screen_changed(self, screen):
+        # Qt renders SVG at the new fractional device pixel ratio; retain user work.
+        screen = screen or self.screen() or QApplication.primaryScreen()
+        self._watch_screen(screen)
         self.apply_accessibility()
-        self._clamp_frame_to_screen()
+        if screen is not None and not (self.isMinimized() or self.isMaximized()):
+            self._clamp_frame_to_screen(screen)
         self._reflow_header(force=True)
+        self.tabs.reflow(force=True)
         self.reflow_home(force=True)
+        self.reflow_secondary_pages(force=True)
 
     def hideEvent(self, event):
         # A hidden tray window does not need UI status polling.
@@ -822,15 +856,23 @@ class QtWindow(PreviewWindow):
     def _reflow_header(self, force=False):
         if not hasattr(self, '_header_layout'):
             return
-        wide = self.width() >= 960
-        if not force and wide == self._header_wide:
+        factor = int(self.workspace.config.text_size.rstrip('%')) / 100
+        width = self.width()
+        mode = ('wide' if width >= round(960 * factor) else
+                'medium' if width >= round(620 * factor) else
+                'narrow' if width >= round(440 * factor) else 'tiny')
+        logo_width = min(round(212 * factor), max(80, width - round(115 * factor)))
+        logo_height = max(16, round(logo_width * 44 / 212))
+        self._logo_widget.setFixedSize(logo_width, logo_height)
+        if not force and mode == self._header_wide:
             return
         grid = self._header_layout
         while grid.count():
             grid.takeAt(0)
         for col in range(6):
             grid.setColumnStretch(col, 0)
-        if wide:
+        self._version_badge.setVisible(mode in ('wide', 'medium'))
+        if mode == 'wide':
             self.update_summary.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             grid.addWidget(self._logo_widget, 0, 0)
             grid.addWidget(self._version_badge, 0, 1)
@@ -839,7 +881,7 @@ class QtWindow(PreviewWindow):
             grid.addWidget(self.fit_screen_button, 0, 4)
             grid.addWidget(self.theme_toggle, 0, 5)
             grid.setColumnStretch(2, 1)
-        else:
+        elif mode == 'medium':
             self.update_summary.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
             grid.addWidget(self._logo_widget, 0, 0)
             grid.addWidget(self._version_badge, 0, 1)
@@ -848,7 +890,19 @@ class QtWindow(PreviewWindow):
             grid.addWidget(self.update_summary, 1, 0, 1, 3)
             grid.addWidget(self._global_update_button, 1, 3, 1, 2)
             grid.setColumnStretch(2, 1)
-        self._header_wide = wide
+        else:
+            self.update_summary.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+            grid.addWidget(self._logo_widget, 0, 0)
+            grid.addWidget(self.theme_toggle, 0, 1, alignment=Qt.AlignRight)
+            grid.addWidget(self.update_summary, 1, 0, 1, 2)
+            if mode == 'narrow':
+                grid.addWidget(self._global_update_button, 2, 0)
+                grid.addWidget(self.fit_screen_button, 2, 1)
+            else:
+                grid.addWidget(self._global_update_button, 2, 0, 1, 2)
+                grid.addWidget(self.fit_screen_button, 3, 0, 1, 2)
+            grid.setColumnStretch(0, 1)
+        self._header_wide = mode
 
     def _clamp_frame_to_screen(self, screen):
         avail = screen.availableGeometry()
@@ -1090,6 +1144,11 @@ class QtWindow(PreviewWindow):
                 current_visual = hdr.visualIndex(logical)
                 if current_visual != target_visual:
                     hdr.moveSection(current_visual, target_visual)
+        widths = raw.get('widths')
+        if (isinstance(widths, list) and len(widths) == hdr.count()
+                and all(isinstance(w, int) and not isinstance(w, bool) and 40 <= w <= 4096 for w in widths)):
+            for logical, width in enumerate(widths):
+                hdr.resizeSection(logical, width)
         sort_col = raw.get('sort_column')
         sort_desc = raw.get('sort_desc', False)
         if isinstance(sort_col, int) and 0 <= sort_col < 4:
@@ -1105,6 +1164,7 @@ class QtWindow(PreviewWindow):
             self.workspace.base / 'data/qt-history-columns.json',
             dict(
                 visual_order=order,
+                widths=[hdr.sectionSize(i) for i in range(hdr.count())],
                 sort_column=hdr.sortIndicatorSection(),
                 sort_desc=hdr.sortIndicatorOrder() == Qt.DescendingOrder,
             ),
@@ -1848,6 +1908,8 @@ class QtWindow(PreviewWindow):
             QMenu {{ background: {field}; border: 1px solid {border}; }}
             QMenu::item:selected {{ background: {accent}; color: white; }}
         """)
+        # Keep table text and its item padding legible at larger text sizes.
+        self.history_table.verticalHeader().setDefaultSectionSize(max(32, self.history_table.fontMetrics().height() + 16))
         self.tabs.dark_theme = dark or config.high_contrast
         self.tabs.setCurrentIndex(self.tabs.currentIndex())
         icon_size = QSize(round(22 * factor), round(22 * factor))
@@ -1867,6 +1929,7 @@ class QtWindow(PreviewWindow):
             self.settings_subtabs.setIconSize(QSize(round(18 * factor), round(18 * factor)))
         self.theme_toggle.setFixedWidth(round(42 * factor))
         self.theme_toggle.setToolTip('Växla till ljust tema' if dark else 'Växla till mörkt tema')
+        QTimer.singleShot(0, lambda: self._reflow_header(force=True))
         QTimer.singleShot(0, lambda: self.tabs.reflow(force=True))
         QTimer.singleShot(0, lambda: self.reflow_home(force=True))
         QTimer.singleShot(0, lambda: self.reflow_secondary_pages(force=True))

@@ -75,16 +75,23 @@ class DiagnosticsDialog(QDialog):
         self.table.setMinimumHeight(150)
         self.table.setAccessibleName('Aktiva fel')
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(max(32, self.table.fontMetrics().height() + 16))
         hdr = self.table.horizontalHeader()
         hdr.setSectionsMovable(True)
         hdr.setSectionsClickable(True)
         hdr.setStretchLastSection(True)
-        for col in range(len(self.COLUMNS) - 1):
-            hdr.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        hdr.setSectionResizeMode(QHeaderView.Interactive)
+        for col, width in enumerate((100, 75, 160, 160, 300)):
+            hdr.resizeSection(col, width)
         self.table.setSortingEnabled(True)
         self._restore_columns()
         hdr.sectionMoved.connect(lambda *_: self._save_columns())
         hdr.sortIndicatorChanged.connect(lambda *_: self._save_columns())
+        self._width_timer = QTimer(self)
+        self._width_timer.setSingleShot(True)
+        self._width_timer.timeout.connect(self._save_columns)
+        hdr.sectionResized.connect(lambda logical, *_: self._width_timer.start(500)
+            if hdr.visualIndex(logical) != hdr.count() - 1 else None)
         layout.addWidget(self.table, 1)
 
         # Synkad QListWidget för bakåtkompatibilitet vid skriptad åtkomst
@@ -172,6 +179,11 @@ class DiagnosticsDialog(QDialog):
                     current_visual = hdr.visualIndex(logical)
                     if current_visual != target_visual:
                         hdr.moveSection(current_visual, target_visual)
+            widths = data.get('widths')
+            if (isinstance(widths, list) and len(widths) == hdr.count()
+                    and all(isinstance(w, int) and not isinstance(w, bool) and 40 <= w <= 4096 for w in widths)):
+                for logical, width in enumerate(widths):
+                    hdr.resizeSection(logical, width)
             sec = data.get('sort_section')
             asc = data.get('sort_ascending', True)
             if isinstance(sec, int) and 0 <= sec < len(self.COLUMNS):
@@ -186,6 +198,7 @@ class DiagnosticsDialog(QDialog):
             order = [hdr.logicalIndex(v) for v in range(len(self.COLUMNS))]
             atomic_write_json(self._columns_state_file(), {
                 'visual_order': order,
+                'widths': [hdr.sectionSize(i) for i in range(hdr.count())],
                 'sort_section': hdr.sortIndicatorSection(),
                 'sort_ascending': hdr.sortIndicatorOrder() == Qt.AscendingOrder,
             }, backup=False)
@@ -255,6 +268,7 @@ class DiagnosticsDialog(QDialog):
             mod = QTableWidgetItem(str(issue['module']))
             msg = QTableWidgetItem(str(issue['message']))
             for col, item in enumerate((lvl, cnt, last, mod, msg)):
+                item.setToolTip(item.text())
                 self.table.setItem(row, col, item)
             if issue['id'] == selected:
                 selected_row = row

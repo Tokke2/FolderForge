@@ -55,6 +55,26 @@ class PlacementTests(unittest.TestCase):
         self.method('_remember_window_placement', atomic_write_json=write, DATA_DIR=Path('data'))(app)
         write.assert_called_once_with(Path('data/window-placement.json'), [-1200, 40, 900, 650])
 
+    def test_qt_screen_change_uses_new_screen_without_resetting_user_work(self):
+        tree = ast.parse(Path('qt_app.py').read_text(encoding='utf-8'))
+        window = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'QtWindow')
+        node = next(n for n in window.body if isinstance(n, ast.FunctionDef) and n.name == '_on_screen_changed')
+        ns = {'QApplication': Mock()}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'qt_screen', 'exec'), ns)
+        screen, app = Mock(), Mock()
+        app.isMinimized.return_value = False
+        app.isMaximized.return_value = False
+        ns['_on_screen_changed'](app, screen)
+        app._watch_screen.assert_called_once_with(screen)
+        app._clamp_frame_to_screen.assert_called_once_with(screen)
+        app.apply_accessibility.assert_called_once_with()
+        app.tabs.reflow.assert_called_once_with(force=True)
+        app.reflow_secondary_pages.assert_called_once_with(force=True)
+        app.isMaximized.return_value = True
+        app._clamp_frame_to_screen.reset_mock()
+        ns['_on_screen_changed'](app, screen)
+        app._clamp_frame_to_screen.assert_not_called()
+
     def test_windows_work_area_and_responsive_page_contracts(self):
         monitors = next(n for n in self.tree.body if isinstance(n, ast.FunctionDef) and n.name == 'enumerate_monitors')
         code = ast.unparse(monitors)
