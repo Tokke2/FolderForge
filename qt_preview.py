@@ -183,7 +183,7 @@ class PreviewWindow(QMainWindow):
         layout.addWidget(self.open_button)
         layout.addStretch()
         hint = QLabel('Öppna den vanliga appen med din befintliga startfil.\n'
-                      'Det här är inte en ersättare för Tk ännu.\n© Rickard Längkvist')
+                      'Det här är inte en ersättare för Tk ännu.')
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.setCentralWidget(content)

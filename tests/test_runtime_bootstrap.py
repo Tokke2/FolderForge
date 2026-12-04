@@ -67,7 +67,7 @@ class RuntimeBootstrapTests(unittest.TestCase):
         self.assertFalse(list(self.base.glob('.bootstrap-*')))
 
     def test_python_handoff_is_windowless_with_lossless_argument_encoding(self):
-        arguments = ['--tray', 'Rickard Längkvist', 'D:\\my folder\\', '"quoted"']
+        arguments = ['--tray', 'Exempel användare', 'D:\\my folder\\', '"quoted"']
         with patch.object(updater.subprocess, 'Popen') as spawn:
             updater.launch_runtime_bootstrap(self.base, Path('pythonw.exe'), arguments)
         call = spawn.call_args

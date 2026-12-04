@@ -23,8 +23,8 @@ def create_shortcut(base, interpreter, system):
             plistlib.dump(dict(CFBundleName='FolderForge', CFBundleDisplayName='FolderForge',
                 CFBundleIdentifier='se.folderforge.desktop', CFBundleExecutable='FolderForge',
                 CFBundlePackageType='APPL', CFBundleIconFile='folderforge.icns',
-                CFBundleShortVersionString='0.0.13', NSHighResolutionCapable=True,
-                NSHumanReadableCopyright='© Rickard Längkvist'), stream)
+                CFBundleShortVersionString='0.0.14', NSHighResolutionCapable=True,
+                NSHumanReadableCopyright='© FolderForge'), stream)
         return bundle
     if system.startswith('linux'):
         def desktop_quote(value):

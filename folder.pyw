@@ -107,7 +107,7 @@ importeras oförändrade ovan. Konsolfri start är inbyggd — körs filen under
 python.exe startar den om sig själv med pythonw.exe, så den fristående
 starta_FolderForge.pyw behövs inte längre.
 
-Author: Rickard Längkvist
+FolderForge
 """
 
 from __future__ import annotations
@@ -598,8 +598,8 @@ def parse_dnd_paths(raw: str, tk_obj: Optional[Any] = None) -> List[str]:
                 continue
             # Inom {} är backslash BOKSTAVLIGT: Tcl undertrycker all substitution
             # mellan parenteser (enda undantaget är backslash+nyrad ovan). Att äta
-            # backslash även här söndrade Windows-sökvägar — {C:\Users\Rickard\a}
-            # blev 'C:UsersRickarda'. Verifierat mot en riktig Tcl-tolk
+            # backslash även här söndrade Windows-sökvägar — {C:\Users\Example\a}
+            # blev 'C:UsersExamplea'. Verifierat mot en riktig Tcl-tolk
             # (tk.splitlist), som är auktoritativ. Tecknet faller vidare till
             # else-grenen nedan och läggs till som det är.
         if ch == '{':
@@ -6491,7 +6491,6 @@ class FolderForgeApp(_DnDCTkBase):
 
         for label, value in [
             ("Version", APP_VERSION),
-            ("Upphovsman", "Rickard Längkvist"),
             ("Copyright", COPYRIGHT_OWNER),
             ("År", str(datetime.now().year)),
             ("Snabbtangent", " + ".join(

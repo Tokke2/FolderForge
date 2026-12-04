@@ -39,6 +39,34 @@ class TrialTests(unittest.TestCase):
         self.assertTrue(updater.apply_pending(self.base))
         return updater.read_transaction(self.base)
 
+    def test_local_data_survives_install_confirmation_and_rollback(self):
+        files = {
+            'data/settings.json': '{"save_root":"/local","last_profile":"work"}',
+            'data/history.json': '[{"path":"my work"}]',
+            'data/templates/profiles.json': '{"profiles":["local template"]}',
+            'data/custom/notes.txt': 'unsynced local notes',
+            'Projects/work.txt': 'never touch',
+            'logs/folderforge-errors.log': 'unresolved local issue',
+        }
+        for name, content in files.items():
+            path = self.base / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding='utf-8')
+        def assert_unchanged():
+            for name, content in files.items():
+                self.assertEqual((self.base / name).read_text(encoding='utf-8'), content, name)
+        journal = self.install()
+        assert_unchanged()
+        journal['trial_pid'] = os.getpid()
+        updater._write_transaction(self.base, journal)
+        with patch.dict(os.environ, FOLDERFORGE_UPDATE_TOKEN=journal['token']):
+            self.assertTrue(updater.confirm_startup(self.base))
+        assert_unchanged()
+        self.stage()
+        self.install()
+        self.assertTrue(updater.rollback_update(self.base))
+        assert_unchanged()
+
     def test_successful_copy_is_not_yet_successful_start(self):
         journal = self.install()
         self.assertEqual(journal['phase'], 'installing')

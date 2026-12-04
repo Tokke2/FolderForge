@@ -85,7 +85,7 @@ def build(font_path):
 <path id="tray-tab" d="M30 88V60Q30 44 46 44H106L132 72H214Q228 72 228 88V102H30Z" fill="{orange}"/>
 <path id="tray-folder" d="M26 94Q26 80 40 80H216Q230 80 228 94L216 202Q214 216 200 216H52Q38 216 36 202Z" fill="{blue}"/>
 <path id="tray-rim" d="M38 92H218" fill="none" stroke="#9AD0FF" stroke-width="6" stroke-linecap="round"/>
-<path id="tray-tree" d="M78 124V184H180M78 152H134" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="tray-tree" d="M78 124V184H180M78 152H134" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
 <rect id="tray-node-1" x="62" y="108" width="32" height="32" rx="7" fill="#FFFFFF"/>
 <rect id="tray-node-2" x="122" y="136" width="32" height="32" rx="7" fill="{teal}"/>
 <rect id="tray-node-3" x="166" y="168" width="32" height="32" rx="7" fill="{orange}"/>'''
@@ -105,13 +105,13 @@ def build(font_path):
 <path id="symbol-forge-tab" d="M46 92V60Q46 46 60 46H104L130 74H184V104Z" fill="url(#ember)"/>
 <path id="symbol-folder-shadow" d="M34 106Q34 92 48 92H214Q228 92 225 106L210 206Q208 218 194 218H50Q36 218 34 206Z" fill="#081631" opacity="0.46"/>
 <path id="symbol-folder-front" d="M28 98Q28 84 42 84H210Q224 84 221 98L206 198Q204 212 190 212H44Q30 212 28 198Z" fill="url(#folder)"/>
-<path id="symbol-folder-bevel" d="M40 96H210L208 106H38Z" fill="#B8E0FF" opacity="0.55"/>
-<path id="symbol-tree-lines" d="M74 124V180H168M74 152H124" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="symbol-folder-bevel" d="M42 96H208" fill="none" stroke="#E2F4FF" stroke-width="5" stroke-linecap="round" opacity="0.9"/>
+<path id="symbol-tree-lines" d="M74 124V180H168M74 152H124" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
 <rect id="symbol-node-root" x="58" y="108" width="32" height="32" rx="7" fill="#FFFFFF"/>
 <rect id="symbol-node-mid" x="108" y="136" width="32" height="32" rx="7" fill="url(#edge)"/>
 <rect id="symbol-node-leaf" x="152" y="164" width="32" height="32" rx="7" fill="url(#ember)"/>
 <path id="symbol-forge-bolt" d="M196 28L172 66H192L182 94L222 50H202L214 28Z" fill="url(#ember)"/>
-<path id="symbol-forge-spark" d="M227 72L230 79L237 82L230 85L227 92L224 85L217 82L224 79Z" fill="#FFFFFF"/>
+
 '''
 
     license_text = (root.parent / 'docs' / 'WORDMARK_FONT_LICENSE.txt').read_text(encoding='utf-8')
@@ -191,12 +191,12 @@ def build(font_path):
     # Crisp navigation & action vector icons (light & dark) + matching PNGs for Tk reserve.
     for icon_name, (primary_paths, accent_paths) in NAV_SHAPES.items():
         for theme, stroke, accent_col in (
-            ('light', '#17324D', '#2768AF'),
-            ('dark', '#F1F6FD', '#21D4BF'),
+            ('light', '#12223D', '#2357C6'),
+            ('dark', '#FFFFFF', '#6EF3DF'),
         ):
             icon_svg = (
                 f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
-                f'stroke="{stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" '
+                f'stroke="{stroke}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" '
                 f'shape-rendering="geometricPrecision"><title>FolderForge {icon_name}</title>'
                 f'{primary_paths}{accent_paths.format(accent=accent_col)}</svg>\n'
             )

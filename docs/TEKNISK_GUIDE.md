@@ -3,7 +3,7 @@
 För snabbstart och aktuell OS-status, se [README](../README.md).
 Vissa avsnitt nedan beskriver Windows-specifika funktioner.
 
-© 2026 Rickard Längkvist
+© FolderForge
 
 ## Gemensam appikon och en enda instans
 
@@ -211,7 +211,7 @@ Färdiga kodändringar testas och pushas enbart till den aktiva arbetsgrenen
 (`arena/ff88fe29-folderforge`), aldrig via merge till `main`.
 Vid varje kodförändring uppdateras den publicerade GitHub-releasen och markeras
 som **Latest** så att appen jämför appfilerna med SHA-256 via uppdateraren.
-Senaste version: **v0.0.13**. Se RELEASE_NOTES.md för ändringslista.
+Senaste version: **v0.0.14**. Se RELEASE_NOTES.md för ändringslista.
 
 ## År i projektnamnet
 

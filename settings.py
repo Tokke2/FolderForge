@@ -36,8 +36,8 @@ from typing import Any, Dict, Final, Optional, Sequence, Tuple
 #  1. APPIDENTITET — vem/vad appen är
 # ══════════════════════════════════════════════════════════════════════════
 APP_NAME: Final[str] = "FolderForge"
-APP_VERSION: Final[str] = "0.0.13"
-COPYRIGHT_OWNER: Final[str] = f"© Rickard Längkvist {datetime.now().year}"
+APP_VERSION: Final[str] = "0.0.14"
+COPYRIGHT_OWNER: Final[str] = f"© FolderForge {datetime.now().year}"
 
 
 # ══════════════════════════════════════════════════════════════════════════

@@ -550,7 +550,7 @@ class QtWindow(PreviewWindow):
         footer_layout.setContentsMargins(14, 4, 14, 4)
         footer_layout.setSpacing(4)
         footer_layout.setColumnStretch(0, 1)
-        footer_note = label('© Rickard Längkvist · Släpp valfri mapp i fönstret för snabb trälexport', 'mutedText')
+        footer_note = label('Släpp valfri mapp i fönstret för snabb trälexport', 'mutedText')
         footer_note.setMinimumWidth(0)
         footer_note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         footer_layout.addWidget(footer_note, 0, 0)
@@ -722,7 +722,7 @@ class QtWindow(PreviewWindow):
             QUrl.fromLocalFile(str(self.workspace.base / 'logs/folderforge-errors.log'))))
         help_menu.addAction('Exportera felsökningspaket…', self.export_diagnostics)
         help_menu.addAction('Om FolderForge', lambda: QMessageBox.information(self, 'FolderForge',
-            f'FolderForge {APP_VERSION}\n© Rickard Längkvist\n'
+            f'FolderForge {APP_VERSION}\n'
             'Explicit Tk-reserv finns via Starta-FolderForge-Tk.py.'))
 
         self.setAcceptDrops(True)

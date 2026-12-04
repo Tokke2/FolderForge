@@ -362,14 +362,14 @@ class ErrorLogTests(unittest.TestCase):
         import subprocess
         requirements = self.folder / 'requirements.txt'
         requirements.write_text('customtkinter')
-        executable = "C:\\Users\\Rickard's folder\\Python314\\pythonw.exe"
+        executable = "C:\\Users\\User's folder\\Python314\\pythonw.exe"
         with patch.object(sys, 'executable', executable), patch.object(sys, 'platform', 'win32'), \
              patch.object(subprocess, 'run') as run, patch.object(subprocess, 'Popen') as popen, \
              self.assertLogs(logg._logger, 'ERROR') as captured:
             logg.report_import_failure(ModuleNotFoundError("No module named 'customtkinter'", name='customtkinter'), self.folder)
         text = '\n'.join(captured.output)
         self.assertIn('Python=' + executable, text)
-        self.assertIn("Rickard''s folder", text)
+        self.assertIn("User''s folder", text)
         self.assertIn('python.exe', text)
         self.assertIn('-m pip install -r', text)
         self.assertIn('Ingen installation körs', text)
