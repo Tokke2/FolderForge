@@ -145,7 +145,31 @@ def main():
             assert combo.currentIndex() == 2, 'Keyboard selection must remain available'
             wheel_page.close()
             wheel_page.deleteLater()
+            # A legacy small saved window should open at usable full height,
+            # but an intentional resize must survive later tray restores.
+            area = functional.screen().availableGeometry()
+            historik.atomic_write_json(root / 'data/qt-window-placement.json', {
+                'x': area.x() + 20, 'y': area.y() + 20, 'width': 360, 'height': 300})
             functional.restore()
+            QTest.qWait(50)
+            assert functional.frameGeometry().height() >= area.height() - 80, (area, functional.frameGeometry())
+            assert functional.width() >= min(area.width() - 30, 800), (area, functional.width())
+            evidence_dir = os.environ.get('FOLDERFORGE_UI_EVIDENCE')
+            if evidence_dir:
+                previous_theme = ws.config.theme
+                ws.config.theme = 'Dark'
+                functional.apply_accessibility()
+                QTest.qWait(100)
+                Path(evidence_dir).mkdir(parents=True, exist_ok=True)
+                assert functional.grab().save(str(Path(evidence_dir) / 'startsida-dark.png'))
+                ws.config.theme = previous_theme
+                functional.apply_accessibility()
+            functional.resize(min(650, functional.width()), min(480, functional.height()))
+            manual_size = functional.size()
+            functional.hide()
+            functional.restore()
+            QTest.qWait(50)
+            assert functional.size() == manual_size, (manual_size, functional.size())
             assert functional.font().family(), 'Use a real system UI font'
             # SVG rasterises for each requested pixel density, not from a fixed small bitmap.
             vector_icon = functional.tabs.buttons[0].icon()
@@ -157,6 +181,13 @@ def main():
 
             assert not functional._global_update_button.icon().isNull()
             assert not functional.theme_toggle.icon().isNull()
+            functional.resize(900, 700)
+            QTest.qWait(50)
+            functional.tabs.reflow(force=True)
+            tab_widths = [b.fontMetrics().horizontalAdvance(b.text()) + b.iconSize().width() + 38
+                          for b in functional.tabs.buttons]
+            if sum(tab_widths) + 30 <= functional.tabs.width() - 20:
+                assert functional.tabs.columns == 6, 'Tabs should use one row when all labels fit'
             previous_structure = functional.structure.toPlainText()
             functional.structure.setPlainText('Pågående osparat arbete')
             functional.structure.document().setModified(True)

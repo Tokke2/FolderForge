@@ -1,6 +1,6 @@
 # Ett releasepaket – app, ikoner och tryckoriginal
 
-Hämta **FolderForge-v0.0.15-komplett.zip** eller **Source code (zip)** under Assets på FolderForge **v0.0.15**:
+Hämta **FolderForge-v0.0.16-komplett.zip** eller **Source code (zip)** under Assets på FolderForge **v0.0.16**:
 https://github.com/Tokke2/FolderForge/releases/latest
 
 **Inget separat grafikpaket behövs.** Samma ZIP innehåller både appen och tryckoriginalen. Packa upp hela paketet; projekt och inställningar i en befintlig `data/` ska bevaras vid manuell uppdatering.

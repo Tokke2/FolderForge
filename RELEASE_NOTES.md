@@ -1,6 +1,6 @@
-# FolderForge v0.0.15
+# FolderForge v0.0.16
 
-- Tydligare små ikoner och skalbara vektororiginal för app och tryck.
-- Bättre skärmanpassning, större läsbara tabellrader och justerbara kolumner.
+- Lugnare startsida och mer utrymme för projekt.
+- Bättre användning av skärmhöjden och en mer kompakt flikrad.
 
-Hämta **FolderForge-v0.0.15-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).
+Hämta **FolderForge-v0.0.16-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).

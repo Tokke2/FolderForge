@@ -27,7 +27,16 @@ jobs:
       - name: Optional preview dependencies (disposable runner only)
         run: python -m pip install -r requirements.txt psutil
       - name: Real Qt widgets, focus, geometry and storage isolation
+        env:
+          FOLDERFORGE_UI_EVIDENCE: ui-evidence
         run: python tools/qt_smoke.py
+      - name: Save layout preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qt-layout-${{ matrix.os }}
+          path: ui-evidence/
+          if-no-files-found: ignore
       - name: Default Qt native desktop startup and update
         if: runner.os != 'Linux'
         run: python tools/qt_desktop_smoke.py

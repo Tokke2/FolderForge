@@ -171,19 +171,29 @@ class ResponsiveTabs(QWidget):
 
     def reflow(self, force=False):
         visible = [b for n, b in enumerate(self.buttons) if n not in self.hidden_tabs]
-        needed = max((b.fontMetrics().horizontalAdvance(b.text()) + 68 for b in visible), default=170)
-        columns = max(1, min(len(visible), max(1, self.width() - 20) // needed))
-        if not force and columns == self.columns:
+        # Size each column for its own labels rather than making all six as
+        # wide as the longest one. This avoids a needless second row on laptops.
+        needed = [b.fontMetrics().horizontalAdvance(b.text()) + b.iconSize().width() + 38 for b in visible]
+        available = max(1, self.width() - 20)
+        columns, widths = 1, [max(needed, default=0)]
+        for candidate in range(len(visible), 0, -1):
+            candidate_widths = [max(needed[col::candidate], default=0) for col in range(candidate)]
+            if sum(candidate_widths) + 6 * (candidate - 1) <= available:
+                columns, widths = candidate, candidate_widths
+                break
+        if not force and columns == self.columns and widths == getattr(self, '_column_widths', None):
             return
         while self.header.count():
             self.header.takeAt(0)
         for col in range(max(self.columns, columns)):
+            self.header.setColumnMinimumWidth(col, widths[col] if col < columns else 0)
             self.header.setColumnStretch(col, 1 if col < columns else 0)
         for index, control in enumerate(self.buttons):
             control.setVisible(index not in self.hidden_tabs)
         for index, control in enumerate(visible):
             self.header.addWidget(control, index // columns, index % columns)
         self.columns = columns
+        self._column_widths = widths
 
 
 class ExportBridge(QObject):
@@ -570,14 +580,13 @@ class QtWindow(PreviewWindow):
         hero_texts.setSpacing(2)
         heading = label('Skapa ett projekt', 'pageHeading')
         hero_texts.addWidget(heading)
-        subtitle = label('En tydlig struktur – skapad och organiserad på några sekunder.', 'mutedText')
+        subtitle = label('Välj en profil eller skapa med en egen struktur.', 'mutedText')
         hero_texts.addWidget(subtitle)
         hero_row.addLayout(hero_texts, 1)
         undo_btn = QPushButton('Ångra senast skapade projekt…')
         undo_btn.setObjectName('secondaryAction')
         undo_btn.clicked.connect(self.undo_last)
         self._action_icons.append((undo_btn, 'undo'))
-        hero_row.addWidget(undo_btn, 0, Qt.AlignTop)
         create.addLayout(hero_row)
 
         self._home_grid = QGridLayout()
@@ -587,9 +596,9 @@ class QtWindow(PreviewWindow):
         create.addLayout(self._home_grid)
         self._created = []
         for title, description, caption, callback in [
-            ('Använd din standardmall', 'Skapa projekt med sparad mappstruktur, ruta/skadetyp, fordon, lokal och år.',
+            ('Använd en profil', 'Skapa projekt med din sparade mappstruktur.',
              'Skapa projekt', self.open_project),
-            ('Egen struktur', 'Klistra in ett mappträd för ett enstaka projekt. Dina sparade profiler ändras inte.',
+            ('Egen struktur', 'Använd ett eget mappträd för ett enstaka projekt.',
              'Klistra in struktur', self.open_custom_project),
         ]:
             card, body = card_frame()
@@ -610,7 +619,7 @@ class QtWindow(PreviewWindow):
                 self.save_root_label = label('', 'mutedText')
                 body.addWidget(self.save_root_label)
             else:
-                quick_note = label('Tips: Du kan också skapa nya permanenta profiler under Inställningar → Profiler.', 'mutedText')
+                quick_note = label('Dina sparade profiler ändras inte.', 'mutedText')
                 body.addWidget(quick_note)
             body.addStretch()
             action = button(body, caption, callback)
@@ -620,6 +629,7 @@ class QtWindow(PreviewWindow):
         self.reflow_home(force=True)
         self.home_profile.currentTextChanged.connect(self.select_profile)
         self.refresh_profile_path()
+        create.addWidget(undo_btn, 0, Qt.AlignLeft)
         create.addStretch()
 
         # ── Sida 1: Historik (2 tydliga kolumner: lista + detaljpanel) ──
@@ -933,9 +943,10 @@ class QtWindow(PreviewWindow):
 
     def restore(self):
         from historik import read_json_safe
-        raw = read_json_safe(self.workspace.base / 'data/qt-window-placement.json', {})
-        rectangle = None
-        if isinstance(raw, dict) and all(isinstance(raw.get(k), int) and not isinstance(raw[k], bool) for k in ('x', 'y', 'width', 'height')):
+        first_open = not getattr(self, '_initial_placement_done', False)
+        raw = read_json_safe(self.workspace.base / 'data/qt-window-placement.json', {}) if first_open else {}
+        rectangle = None if first_open else self.geometry()
+        if first_open and isinstance(raw, dict) and all(isinstance(raw.get(k), int) and not isinstance(raw[k], bool) for k in ('x', 'y', 'width', 'height')):
             if raw['width'] > 0 and raw['height'] > 0:
                 rectangle = QRect(raw['x'], raw['y'], raw['width'], raw['height'])
         screens = QApplication.screens()
@@ -948,11 +959,21 @@ class QtWindow(PreviewWindow):
         area = self._screen_work_area(screen)
         if rectangle is None:
             rectangle = self._default_screen_geometry(area)
-        width = min(max(300, rectangle.width()), area.width())
-        height = min(max(250, rectangle.height()), area.height())
-        x = max(area.left(), min(rectangle.x(), area.right() - width + 1))
-        y = max(area.top(), min(rectangle.y(), area.bottom() - height + 1))
+        if first_open:
+            # Older saved windows can be tiny on a larger or differently scaled screen.
+            # Fit once per launch; later tray restores respect manual resizing.
+            preferred = self._default_screen_geometry(area)
+            width = min(max(rectangle.width(), preferred.width()), area.width())
+            height = area.height()
+            x = max(area.left(), min(rectangle.center().x() - width // 2, area.right() - width + 1))
+            y = area.top()
+        else:
+            width = min(max(300, rectangle.width()), area.width())
+            height = min(max(250, rectangle.height()), area.height())
+            x = max(area.left(), min(rectangle.x(), area.right() - width + 1))
+            y = max(area.top(), min(rectangle.y(), area.bottom() - height + 1))
         self.setGeometry(x, y, width, height)
+        self._initial_placement_done = True
         self.showNormal()
         self._clamp_frame_to_screen(screen)
         self.raise_()
