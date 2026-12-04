@@ -10,7 +10,9 @@ Hård regel i FolderForge:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import zipfile
 from pathlib import Path
 import subprocess
 import sys
@@ -142,6 +144,29 @@ def sync_tag_and_release(target_sha: str) -> str:
     return tag
 
 
+def build_release_bundle(tag: str, target_sha: str, folder: Path) -> tuple[Path, Path]:
+    """Package only tracked files from the exact release commit, never local data/."""
+    if not updater.version(tag):
+        raise ValueError('Ogiltig releasetagg')
+    archive = folder / f'FolderForge-{tag}-komplett.zip'
+    run_cmd(['git', 'archive', '--format=zip', f'--output={archive}', target_sha])
+    tracked = run_cmd(['git', 'ls-tree', '-r', '--name-only', target_sha]).stdout.splitlines()
+    with zipfile.ZipFile(archive) as bundle:
+        names = {item.filename for item in bundle.infolist() if not item.is_dir()}
+        if bundle.testzip() is not None or names != set(tracked):
+            raise ValueError('Releasepaketet matchar inte commitens spårade filer')
+    checksum = folder / 'SHA256SUMS.txt'
+    checksum.write_text(f'{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n', encoding='utf-8')
+    return archive, checksum
+
+
+def upload_release_bundle(tag: str, target_sha: str) -> None:
+    with tempfile.TemporaryDirectory(prefix='folderforge-release-') as temporary:
+        archive, checksum = build_release_bundle(tag, target_sha, Path(temporary))
+        run_cmd(['gh', 'release', 'upload', tag, str(archive), str(checksum), '--clobber'])
+        print(f'Komplett releasepaket och SHA-256 uppladdade: {archive.name}')
+
+
 def verify_live_updater(tag: str, expected_sha: str) -> None:
     local_hashes = updater.content_manifest(ROOT)
     last_err: Exception | None = None
@@ -198,6 +223,7 @@ def main() -> None:
     verify_default_branch_head(active_branch, head_sha)
     tag = sync_tag_and_release(head_sha)
     verify_live_updater(tag, head_sha)
+    upload_release_bundle(tag, head_sha)
 
 
 if __name__ == "__main__":

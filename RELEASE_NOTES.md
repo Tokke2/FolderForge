@@ -1,3 +1,17 @@
+# FolderForge v0.0.13
+
+## Hämta och starta
+- Ladda ner **FolderForge-v0.0.13-komplett.zip** under Assets. ZIP-filen innehåller alla spårade filer från denna release: app, startfiler, dokumentation, ikoner och redigerbart tryckoriginal. `SHA256SUMS.txt` innehåller paketets SHA-256-kontrollsumma.
+- Packa upp hela ZIP-filen. Windows: öppna `Starta-FolderForge.vbs`. macOS: öppna `Starta-FolderForge.app`. Linux: öppna `Starta-FolderForge.sh`. Se `README.md` för beroenden och installation.
+- Vid manuell uppdatering: behåll din befintliga `data/` och projektmappar. Paketet innehåller ingen användardata.
+
+## Nytt och säkrare
+- **Självläkning av appfiler:** Vid start kontrolleras appfiler mot ett befintligt verifierat installationsmanifest. Om en fil saknas eller ändrats hämtas och verifieras senaste stabila release och installeras genom appens säkra omstart och återställning. Egna ändringar i appfiler kan ersättas; `data/` och projektmappar påverkas inte.
+- **Begränsningar:** Funktionen kräver ett giltigt tidigare installationsmanifest, fungerande appstart och nätverk. Finns inget manifest görs en första jämförelse vid ordinarie releasekontroll; manuell kontroll kan startas från appen. En misslyckad reparation pausas enligt befintliga skydd.
+- **Komplett paket:** ZIP-filen byggs från exakt release-commit och kontrolleras mot commitens filförteckning. GitHubs vanliga Source code ZIP finns också kvar.
+
+---
+
 # FolderForge v0.0.12
 
 ## Ändringar i v0.0.12

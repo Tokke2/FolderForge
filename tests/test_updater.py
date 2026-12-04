@@ -118,6 +118,53 @@ class UpdateTests(unittest.TestCase):
         expected = datetime(2026, 5, 5).timestamp() - noon
         self.assertEqual(updater.seconds_until_next_midnight(noon), expected)
 
+    def test_self_healing_repairs_modified_file_after_same_day_check(self):
+        updater.unpack(archive(), self.base)
+        hashes = updater.content_manifest(self.base)
+        (self.base / 'folder.pyw').write_text('# damaged', encoding='utf-8')
+        (self.base / 'data').mkdir(exist_ok=True)
+        (self.base / 'data/settings.json').write_text('user data', encoding='utf-8')
+        updater.write_state(self.base, {'installed': 'v0.0.2', 'installed_revision': REVISION,
+            'installed_hashes': hashes, 'last_check': 100000, 'status': 'checked'})
+        with patch.object(updater, 'fetch', side_effect=[self.release(), COMMIT, archive()]) as fetch:
+            updater.check_once(self.base, '0.0.2', now=100001, repair=True)
+            self.assertEqual(fetch.call_count, 3)
+        self.assertEqual(updater.read_state(self.base)['pending'], 'v0.0.2')
+        self.assertTrue(updater.pending_ready_for_restart(self.base))
+        self.assertEqual((self.base / 'folder.pyw').read_text(), '# damaged')
+        self.assertTrue(updater.apply_pending(self.base))
+        self.assertEqual((self.base / 'folder.pyw').read_text(), '# new release\n')
+        self.assertEqual((self.base / 'data/update-backup/folder.pyw').read_text(), '# damaged')
+        self.assertEqual((self.base / 'data/settings.json').read_text(), 'user data')
+
+    def test_self_healing_respects_retry_and_existing_failure(self):
+        updater.unpack(archive(), self.base)
+        hashes = updater.content_manifest(self.base)
+        (self.base / 'folder.pyw').unlink()
+        updater.write_state(self.base, {'installed': 'v0.0.2', 'installed_revision': REVISION,
+            'installed_hashes': hashes, 'last_check': 100000, 'status': 'checked'})
+        with patch.object(updater, 'fetch', side_effect=OSError('offline')) as fetch:
+            with self.assertRaises(OSError):
+                updater.check_once(self.base, '0.0.2', now=100001, repair=True)
+            updater.check_once(self.base, '0.0.2', now=100002, repair=True)
+            self.assertEqual(fetch.call_count, 1)
+        state = updater.read_state(self.base)
+        state.update(restart_blocked=True, installation_error='previous failure')
+        updater.write_state(self.base, state)
+        with patch.object(updater, 'fetch') as fetch:
+            updater.check_once(self.base, '0.0.2', now=100003, repair=True)
+            fetch.assert_not_called()
+        self.assertTrue(updater.read_state(self.base)['restart_blocked'])
+        self.assertEqual(updater.read_state(self.base)['installation_error'], 'previous failure')
+
+    def test_self_healing_does_not_trust_invalid_or_missing_manifest(self):
+        for manifest in ({}, {'../settings.json': '0' * 64}, {'folder.pyw': 'x'}):
+            updater.write_state(self.base, {'installed': 'v0.0.2', 'installed_hashes': manifest,
+                'last_check': 100000, 'status': 'checked'})
+            with patch.object(updater, 'fetch') as fetch:
+                updater.check_once(self.base, '0.0.2', now=100001, repair=True)
+                fetch.assert_not_called()
+
     def test_download_and_apply_preserves_data(self):
         release = json.dumps({'tag_name': 'v5.1', 'draft': False, 'prerelease': False}).encode()
         with patch.object(updater, 'fetch', side_effect=[release, COMMIT, archive()]) as fetch:

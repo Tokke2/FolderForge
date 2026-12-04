@@ -204,7 +204,7 @@ def recover_pending(base, state):
         os.replace(previous, pending)
 
 
-def _check_once(base, current_version, now=None, *, force=False):
+def _check_once(base, current_version, now=None, *, force=False, repair=False):
     now = time.time() if now is None else now
     state = read_state(base)
     recover_pending(base, state)
@@ -218,7 +218,28 @@ def _check_once(base, current_version, now=None, *, force=False):
             same_day = datetime.fromtimestamp(last).date() == datetime.fromtimestamp(now).date()
         except (ValueError, OverflowError, OSError):
             pass
-    if not force and not unfinished and same_day:
+    repair_due = False
+    if repair and same_day and not unfinished and not force:
+        manifest = state.get('installed_hashes')
+        previous_repair = state.get('last_repair_check')
+        try:
+            attempted_today = (isinstance(previous_repair, (int, float)) and not isinstance(previous_repair, bool)
+                               and math.isfinite(previous_repair) and 0 < previous_repair <= now
+                               and datetime.fromtimestamp(previous_repair).date() == datetime.fromtimestamp(now).date())
+        except (ValueError, OSError, OverflowError):
+            attempted_today = False
+        valid_manifest = (isinstance(manifest, dict) and FILES.issubset(manifest)
+                          and all(isinstance(name, str) and _app_relative(name)
+                                  and isinstance(digest, str) and re.fullmatch(r'[0-9a-f]{64}', digest)
+                                  for name, digest in manifest.items()))
+        if (valid_manifest and version(state.get('installed', '')) == version(current_version)
+                and not state.get('restart_blocked') and not state.get('startup_pending')
+                and not state.get('pending') and not attempted_today
+                and not matches_manifest(base, manifest)):
+            repair_due = True
+            state['last_repair_check'] = now
+            logger.info('Appfiler avviker från verifierat manifest; försöker reparera från Latest')
+    if not force and not unfinished and same_day and not repair_due:
         return
     # Även nätverksfel begränsas till ett automatiskt försök per lokal dag.
     logger.info("Kontrollerar senaste stabila GitHub-release")
@@ -332,9 +353,9 @@ def _check_once(base, current_version, now=None, *, force=False):
     logger.info("Release %s hämtad; installeras vid nästa start", tag)
 
 
-def _checked_once(base, current_version, now=None, *, force=False):
+def _checked_once(base, current_version, now=None, *, force=False, repair=False):
     try:
-        _check_once(base, current_version, now, force=force)
+        _check_once(base, current_version, now, force=force, repair=repair)
     except Exception as exc:
         state = read_state(base)
         if (isinstance(exc, HTTPError) and exc.code == 404
@@ -359,12 +380,12 @@ def _checked_once(base, current_version, now=None, *, force=False):
         raise
 
 
-def check_once(base, current_version, now=None, *, force=False):
+def check_once(base, current_version, now=None, *, force=False, repair=False):
     """Manuell kontroll får kringgå intervallet, men aldrig starta parallell hämtning."""
     if read_state(base).get('startup_pending') or not _check_lock.acquire(blocking=False):
         return False
     try:
-        _checked_once(base, current_version, now, force=force)
+        _checked_once(base, current_version, now, force=force, repair=repair)
         return True
     finally:
         _check_lock.release()
@@ -474,10 +495,16 @@ def start_updates(base, current_version):
     stop = threading.Event()
 
     def worker():
+        repair_checked = False
         while not stop.is_set():
             try:
-                check_once(base, current_version)
+                # Wait for update trial confirmation before the one startup integrity check.
+                if not repair_checked and not read_state(base).get('startup_pending'):
+                    repair_checked = check_once(base, current_version, repair=True)
+                else:
+                    check_once(base, current_version)
             except Exception:
+                repair_checked = True
                 logger.warning("Release-uppdatering misslyckades; appen fortsätter", exc_info=True)
             # Kort tak fångar datorvila och klock-/tidszonsändringar. Ingen
             # extra nätverkskontroll sker samma dag. Vakna exakt vid midnatt.
