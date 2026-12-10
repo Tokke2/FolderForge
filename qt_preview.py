@@ -372,17 +372,26 @@ def run(window_factory=None, production=False):
             service_instance_health(lock.lock_dir, ROOT / 'folder.pyw')
             if lock.check_trigger():
                 window.restore()
+        smoke_mode = os.environ.get('FOLDERFORGE_QT_SMOKE') == '1'
         lock_watcher = None
         try:
-            lock_watcher = QFileSystemWatcher([str(lock.lock_dir)], window)
-            lock_watcher.directoryChanged.connect(lambda _path: poll_instance())
+            # Filesystem notifications are an optimization, not a liveness
+            # guarantee: registration may fail and events can be coalesced.
+            if not (smoke_mode and os.environ.get('FOLDERFORGE_TEST_NO_LOCK_WATCHER') == '1'):
+                lock_watcher = QFileSystemWatcher(window)
+                if lock_watcher.addPath(str(lock.lock_dir)):
+                    lock_watcher.directoryChanged.connect(lambda _path: poll_instance())
+                else:
+                    lock_watcher = None
+                    logging.getLogger('startup.qt').warning('Låskatalogen kunde inte bevakas; använder tidsstyrd kontroll')
         except Exception:
             lock_watcher = None
-        smoke_mode = os.environ.get('FOLDERFORGE_QT_SMOKE') == '1'
+            logging.getLogger('startup.qt').warning('Låskatalogen kunde inte bevakas; använder tidsstyrd kontroll', exc_info=True)
         health = QTimer(window)
         health.setTimerType(Qt.CoarseTimer)
         health.timeout.connect(poll_instance)
-        health.start(500 if smoke_mode else (15000 if lock_watcher is not None else 2000))
+        # Always shorter than probe_instance's 8 s timeout, even with a watcher.
+        health.start(2000)
         if smoke_mode:
             import threading
             stop = threading.Event()

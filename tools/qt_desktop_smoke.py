@@ -22,6 +22,8 @@ def main():
     os.environ.pop('QT_QPA_PLATFORM', None)  # Native trial must not inherit offscreen widget-test mode.
     env.pop('FOLDERFORGE_GUI', None)
     env['FOLDERFORGE_QT_SMOKE'] = '1'
+    # Exercise the real 2-second fallback, not a filesystem notification.
+    env['FOLDERFORGE_TEST_NO_LOCK_WATCHER'] = '1'
     env['PYTHONUTF8'] = '1'
     try:
         for name in updater.FILES | updater.OPTIONAL_FILES:
@@ -79,8 +81,25 @@ def main():
             except (OSError, ValueError):
                 pass
             time.sleep(.1)
-        launch()
-        time.sleep(3)
+        from instance_lock import default_lock_dir
+        from settings import APP_NAME
+        lock_dir = default_lock_dir(APP_NAME)
+        # A fresh challenge must succeed without watcher notifications. Test
+        # repeatedly so a lucky timer phase cannot hide the 15-second regression.
+        for _ in range(3):
+            assert updater.probe_instance(lock_dir, current_pid, timeout=5), 'UI did not answer health probe without watcher'
+        interpreter = Path(sys.executable)
+        if os.name == 'nt':
+            interpreter = interpreter.with_name('pythonw.exe')
+        duplicate_env = dict(env, FOLDERFORGE_RUNTIME_READY='1', FOLDERFORGE_RUNTIME_POLICY='system-python')
+        duplicate = subprocess.Popen([str(interpreter), str(root / 'Starta-FolderForge-Qt.py'), '--tray'], cwd=root,
+                                     env=duplicate_env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        try:
+            assert duplicate.wait(timeout=20) == 0, 'Duplicate did not exit cleanly'
+        finally:
+            if duplicate.poll() is None:
+                duplicate.terminate()
+                duplicate.wait(timeout=10)
         assert read_status()['pid'] == current_pid and not read_status()['visible'], 'Duplicate start changed window/instance'
         diag_after = json.loads(diag_path.read_text(encoding='utf-8'))
         assert diag_after.get('phase') == 'ready' and diag_after.get('pid') == current_pid, diag_after

@@ -121,6 +121,28 @@ class InstanceHealthTests(unittest.TestCase):
         process.assert_not_called()
         lock.acquire.assert_not_called()
 
+    def test_slow_existing_instance_can_reply_before_any_recovery_dialog(self):
+        result, process, lock, dialog = self.recovery_case([False, True])
+        self.assertFalse(result)
+        dialog.assert_not_called()
+        process.terminate_and_wait.assert_not_called()
+        lock.acquire.assert_not_called()
+
+    def test_changed_owner_after_dialog_cannot_be_terminated(self):
+        import ctypes
+        from types import SimpleNamespace
+        dialog, process = Mock(return_value=6), Mock()
+        lock = Mock(lock_dir=self.folder)
+        lock.read_owner_pid.side_effect = [123, 123, 123, 456]
+        with patch.object(updater.os, 'name', 'nt'), \
+             patch.object(ctypes, 'WinDLL', return_value=SimpleNamespace(MessageBoxW=dialog), create=True), \
+             patch.object(updater, 'probe_instance', side_effect=[False, False]), \
+             patch.object(updater, 'VerifiedFolderForgeProcess', return_value=process):
+            self.assertFalse(updater.recover_unresponsive_instance(lock, self.script))
+        process.terminate_and_wait.assert_not_called()
+        lock.acquire.assert_not_called()
+        process.close.assert_called_once()
+
     def test_terminate_waits_on_verified_handle_not_pid(self):
         process = updater.VerifiedFolderForgeProcess.__new__(updater.VerifiedFolderForgeProcess)
         process.handle = 999
@@ -169,7 +191,7 @@ class InstanceHealthTests(unittest.TestCase):
         return result, process, lock, dialog
 
     def test_recovery_requires_explicit_consent_defaulting_to_no(self):
-        result, process, lock, dialog = self.recovery_case([False], consent=7)
+        result, process, lock, dialog = self.recovery_case([False, False], consent=7)
         self.assertFalse(result)
         process.terminate_and_wait.assert_not_called()
         lock.acquire.assert_not_called()
@@ -177,25 +199,25 @@ class InstanceHealthTests(unittest.TestCase):
         process.close.assert_called_once()
 
     def test_recovered_app_is_not_force_terminated_after_confirmation(self):
-        result, process, lock, _ = self.recovery_case([False, True])
+        result, process, lock, _ = self.recovery_case([False, False, True])
         self.assertFalse(result)
         process.terminate_and_wait.assert_not_called()
         lock.acquire.assert_not_called()
 
     def test_approved_recovery_still_requires_real_lock_acquisition(self):
-        result, process, lock, _ = self.recovery_case([False, False])
+        result, process, lock, _ = self.recovery_case([False, False, False])
         self.assertTrue(result)
         process.terminate_and_wait.assert_called_once()
         lock.acquire.assert_called_once()
         process.close.assert_called_once()
 
     def test_another_start_winning_lock_prevents_duplicate_instance(self):
-        result, process, lock, _ = self.recovery_case([False, False], acquired=False)
+        result, process, lock, _ = self.recovery_case([False, False, False], acquired=False)
         self.assertFalse(result)
         lock.acquire.assert_called_once()
 
     def test_failed_termination_never_starts_new_instance(self):
-        result, process, lock, _ = self.recovery_case([False, False], error=TimeoutError('still alive'))
+        result, process, lock, _ = self.recovery_case([False, False, False], error=TimeoutError('still alive'))
         self.assertFalse(result)
         lock.acquire.assert_not_called()
         process.close.assert_called_once()
