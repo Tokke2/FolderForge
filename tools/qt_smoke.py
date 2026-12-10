@@ -392,7 +392,33 @@ def main():
             profile_dialog.template.setCurrentText('CI Profil')
             profile_dialog.name.setText('DEF456')
             profile_dialog.year.setEditText('2026')
+            summary = profile_dialog.preview.text()
+            assert 'Profil: CI Profil' in summary
+            assert 'Sparplats: ' + str(profile_root) in summary
+            assert 'Projektnamn: DEF456 2026' in summary
+            assert str(profile_root / 'DEF456 2026') in summary
+            assert 'Profilens struktur' in summary
+            profile_dialog.resize(400, 500)
+            QTest.qWait(50)
+            assert profile_dialog.name.text() == 'DEF456'
+            assert profile_dialog.create_button.isVisible()
+            assert profile_dialog.create_button.isEnabled()
+            assert profile_dialog.summary_scroll.maximumHeight() == 110
+            profile_dialog.custom.setPlainText('Tillfällig/\n')
+            assert 'Tillfällig egen struktur' in profile_dialog.preview.text()
+            profile_dialog.custom.clear()
+            with patch('qt_app.QMessageBox.question', return_value=QMessageBox.No) as confirm:
+                profile_dialog.create()
+            confirm_text = confirm.call_args.args[2]
+            assert 'Profil: CI Profil' in confirm_text and 'Projektnamn: DEF456 2026' in confirm_text
+            assert str(profile_root / 'DEF456 2026') in confirm_text
+            assert not (profile_root / 'DEF456 2026').exists()
+            assert profile_dialog.name.text() == 'DEF456'
+            profile_dialog.name.clear()
+            assert 'Profil: CI Profil' in profile_dialog.preview.text()
             assert str(profile_root) in profile_dialog.preview.text()
+            assert not profile_dialog.create_button.isEnabled()
+            profile_dialog.name.setText('DEF456')
             with patch('qt_app.QMessageBox.question', return_value=QMessageBox.Yes):
                 profile_dialog.create()
             assert (profile_root / 'DEF456 2026/Bilder').is_dir()

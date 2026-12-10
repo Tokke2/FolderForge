@@ -356,11 +356,23 @@ class ProjectDialog(QDialog):
         scroll.setWidget(content)
         outer.addWidget(scroll, 1)
 
-        # Alltid synlig nederdel utan rullning: live-förhandsvisning + Skapa/Avbryt
+        # Bounded summary keeps the buttons reachable, even for long paths or large text.
         footer_card, footer_layout = card_frame()
+        summary_title = label('Kontrollera före skapande', 'cardHeading')
+        footer_layout.addWidget(summary_title)
+        summary_scroll = QScrollArea()
+        self.summary_scroll = summary_scroll
+        summary_scroll.setWidgetResizable(True)
+        summary_scroll.setFrameShape(QFrame.NoFrame)
+        summary_scroll.setMinimumHeight(48)
+        summary_scroll.setMaximumHeight(110)
+        summary_scroll.setAccessibleName('Sammanfattning före skapande')
         self.preview = label('')
         self.preview.setObjectName('previewBox')
-        footer_layout.addWidget(self.preview)
+        self.preview.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.preview.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
+        summary_scroll.setWidget(self.preview)
+        footer_layout.addWidget(summary_scroll)
         self.error = label('', 'errorText')
         footer_layout.addWidget(self.error)
         actions = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
@@ -406,18 +418,24 @@ class ProjectDialog(QDialog):
             self.custom.toPlainText() if self.custom.toPlainText().strip() else None)
 
     def refresh(self):
+        profile = self.template.currentText()
         try:
+            root = self.window.workspace.profile_root(profile)
+            summary = f'Profil: {profile}\nSparplats: {root}'
+            self.preview.setText(summary + '\nProjektnamn: —')
             name, items = self.prepare()
             folders, files = StructureEngine.count_items(items)
-            self.preview.setText(f'Slutnamn: {name}\n{folders} mappar · {files} filer · '
-                f'Sparas i: {self.window.workspace.profile_root(self.template.currentText()) / name}')
-            self.preview.setVisible(True)
+            structure = 'Tillfällig egen struktur' if self.custom.toPlainText().strip() else 'Profilens struktur'
+            self.preview.setText(f'{summary}\nProjektnamn: {name}\n'
+                f'Projektmapp: {root / name}\n{structure} · {folders} mappar · {files} filer')
+            self.preview.setToolTip(str(root / name))
             self.error.clear()
             self.error.setVisible(False)
             self.create_button.setEnabled(True)
         except (ValueError, OSError) as exc:
-            self.preview.clear()
-            self.preview.setVisible(False)
+            if 'root' not in locals():
+                self.preview.setText(f'Profil: {profile}\nSparplats: kunde inte läsas\nProjektnamn: —')
+            self.preview.setToolTip('')
             self.error.setText(str(exc))
             self.error.setVisible(True)
             self.create_button.setEnabled(False)
@@ -425,9 +443,14 @@ class ProjectDialog(QDialog):
     def create(self):
         try:
             name, items = self.prepare()
-            path = self.window.workspace.profile_root(self.template.currentText()) / name
+            profile = self.template.currentText()
+            root = self.window.workspace.profile_root(profile)
+            path = root / name
+            folders, files = StructureEngine.count_items(items)
+            structure = 'Tillfällig egen struktur' if self.custom.toPlainText().strip() else 'Profilens struktur'
             if QMessageBox.question(self, 'Bekräfta skapande',
-                    f'Skapa projektet här?\n{path}\n\n{len(items)} strukturposter.',
+                    f'Profil: {profile}\nSparplats: {root}\nProjektnamn: {name}\n'
+                    f'Projektmapp: {path}\n\n{structure} · {folders} mappar · {files} filer.',
                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
                 return
             path = self.window.workspace.create_project(name, items, self.template.currentText())
@@ -561,7 +584,7 @@ class QtWindow(PreviewWindow):
         footer_layout.setContentsMargins(14, 4, 14, 4)
         footer_layout.setSpacing(4)
         footer_layout.setColumnStretch(0, 1)
-        footer_note = label('Släpp valfri mapp i fönstret för snabb trälexport', 'mutedText')
+        footer_note = label('Tips: släpp en mapp här för att exportera mappträdet.', 'mutedText')
         footer_note.setMinimumWidth(0)
         footer_note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         footer_layout.addWidget(footer_note, 0, 0)
@@ -580,7 +603,7 @@ class QtWindow(PreviewWindow):
         hero_texts.setSpacing(2)
         heading = label('Skapa ett projekt', 'pageHeading')
         hero_texts.addWidget(heading)
-        subtitle = label('Välj en profil eller skapa med en egen struktur.', 'mutedText')
+        subtitle = label('Välj hur du vill skapa ditt projekt.', 'mutedText')
         hero_texts.addWidget(subtitle)
         hero_row.addLayout(hero_texts, 1)
         undo_btn = QPushButton('Ångra senast skapade projekt…')
@@ -596,9 +619,9 @@ class QtWindow(PreviewWindow):
         create.addLayout(self._home_grid)
         self._created = []
         for title, description, caption, callback in [
-            ('Använd en profil', 'Skapa projekt med din sparade mappstruktur.',
+            ('Skapa från profil', 'Använd en sparad mall och sparplats.',
              'Skapa projekt', self.open_project),
-            ('Egen struktur', 'Använd ett eget mappträd för ett enstaka projekt.',
+            ('Skapa med egen struktur', 'Använd ett mappträd för just detta projekt.',
              'Klistra in struktur', self.open_custom_project),
         ]:
             card, body = card_frame()
@@ -617,6 +640,8 @@ class QtWindow(PreviewWindow):
                 self.home_profile.setCurrentText(workspace.selected_profile())
                 body.addWidget(self.home_profile)
                 self.save_root_label = label('', 'mutedText')
+                self.save_root_label.setAccessibleName('Vald profils sparplats')
+                self.save_root_label.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
                 body.addWidget(self.save_root_label)
             else:
                 quick_note = label('Dina sparade profiler ändras inte.', 'mutedText')

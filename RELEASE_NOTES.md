@@ -1,5 +1,6 @@
-# FolderForge v0.0.17
+# FolderForge v0.0.18
 
-- Tillförlitligare hälsokontroll och säkrare hantering vid dubbelstart.
+- Lugnare startsida och tydligare val av arbetssätt.
+- Samlad förhandsvisning av profil, sparplats och projektnamn före skapande.
 
-Hämta **FolderForge-v0.0.17-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).
+Hämta **FolderForge-v0.0.18-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).
