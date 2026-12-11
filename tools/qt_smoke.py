@@ -324,6 +324,15 @@ def main():
             assert functional.history_table.horizontalHeader().sectionSize(0) == 240
             from qt_help import DiagnosticsDialog
             diagnostics = DiagnosticsDialog(functional)
+            with patch.object(diagnostics, 'refresh') as refresh_diagnostics:
+                diagnostics._refresh_if_visible('changed')
+                refresh_diagnostics.assert_not_called()
+                diagnostics.show()
+                app.processEvents()
+                refresh_diagnostics.reset_mock()
+                diagnostics._refresh_if_visible('changed')
+                refresh_diagnostics.assert_called_once()
+                diagnostics.hide()
             assert diagnostics.table.isSortingEnabled()
             assert diagnostics.table.horizontalHeader().sectionsMovable()
             for actions in (diagnostics.issue_actions, diagnostics.log_actions):
@@ -413,6 +422,13 @@ def main():
             assert 'Profil: CI Profil' in confirm_text and 'Projektnamn: DEF456 2026' in confirm_text
             assert str(profile_root / 'DEF456 2026') in confirm_text
             assert not (profile_root / 'DEF456 2026').exists()
+            assert profile_dialog.name.text() == 'DEF456'
+            with patch('qt_app.QMessageBox.question', return_value=QMessageBox.Yes), \
+                 patch('qt_app.QMessageBox.warning') as warning, \
+                 patch.object(ws, 'create_project', side_effect=OSError('lagring otillgänglig')), \
+                 patch('qt_app.logging.getLogger'):
+                profile_dialog.create()
+            assert 'delvis skapad projektmapp' in warning.call_args.args[2]
             assert profile_dialog.name.text() == 'DEF456'
             profile_dialog.name.clear()
             assert 'Profil: CI Profil' in profile_dialog.preview.text()

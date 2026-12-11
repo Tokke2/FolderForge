@@ -239,19 +239,24 @@ def generate_tree_string_safe(
             return
         if state['hit_entries']:
             return
+        # Enforce the entry limit while enumerating, not after list(iterdir()):
+        # a single huge directory must not allocate an unbounded list of Paths.
+        filtered = []
+        overflow = False
+        remaining = max(0, max_entries - state['entries'])
         try:
-            contents = list(directory.iterdir())
+            for x in directory.iterdir():
+                if x.name in TREE_IGNORED_DIRS:
+                    continue
+                if x.name.startswith('.') and not include_dotfiles:
+                    continue
+                if len(filtered) >= remaining:
+                    overflow = True
+                    break
+                filtered.append(x)
         except (PermissionError, OSError):
             lines.append(f"{prefix}└── <Åtkomst nekad>")
             return
-
-        filtered = []
-        for x in contents:
-            if x.name in TREE_IGNORED_DIRS:
-                continue
-            if x.name.startswith('.') and not include_dotfiles:
-                continue
-            filtered.append(x)
         filtered.sort(key=lambda p: (not p.is_dir(), p.name.lower()))
 
         for i, path in enumerate(filtered):
@@ -275,13 +280,15 @@ def generate_tree_string_safe(
                     continue
                 seen.add(key)
                 walk(path, prefix + ("    " if is_last else "│   "), depth + 1)
+        if overflow:
+            state['hit_entries'] = True
 
     walk(root_path, "", 0)
 
     if state['hit_depth']:
         lines.append(f"... (avbröts: max djup {max_depth} nått)")
     if state['hit_entries']:
-        lines.append(f"... (avbröts: max {max_entries} poster nådda)")
+        lines.append(f"... (avbröts: max {max_entries} poster nådda; urvalet kan bero på filsystemets ordning)")
     return "\n".join(lines)
 
 

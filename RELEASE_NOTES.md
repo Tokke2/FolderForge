@@ -1,6 +1,6 @@
-# FolderForge v0.0.18
+# FolderForge v0.0.19
 
-- Lugnare startsida och tydligare val av arbetssätt.
-- Samlad förhandsvisning av profil, sparplats och projektnamn före skapande.
+- Lägre minnesanvändning vid export av mycket stora mappträd.
+- Tydligare hjälp vid fel och mindre bakgrundsarbete när felsökningen är dold.
 
-Hämta **FolderForge-v0.0.18-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).
+Hämta **FolderForge-v0.0.19-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).

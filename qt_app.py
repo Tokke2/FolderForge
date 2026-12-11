@@ -1,6 +1,7 @@
 """Default Qt client with an explicit, separately launched Tk reserve."""
 from pathlib import Path
 import threading
+import os
 import logging
 import webbrowser
 import sys
@@ -474,7 +475,10 @@ class ProjectDialog(QDialog):
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(exc.path)))
         except (ValueError, OSError, RuntimeError) as exc:
             logging.getLogger('qt.projects').exception('Projektet kunde inte skapas')
-            QMessageBox.warning(self, 'Projektet kunde inte skapas', str(exc))
+            advice = ('\n\nKontrollera sparplats, nätverksanslutning och behörighet. '
+                      'En delvis skapad projektmapp kan finnas kvar; kontrollera den innan du försöker igen.'
+                      if isinstance(exc, OSError) else '')
+            QMessageBox.warning(self, 'Projektet kunde inte skapas', str(exc) + advice)
 
     def reset_fields_for_next(self):
         """Tömmer inmatningsfälten efter ett lyckat skapande så nästa
@@ -1168,9 +1172,13 @@ class QtWindow(PreviewWindow):
         folder = Path(raw_path)
         if folder.is_dir():
             try:
-                children = list(folder.iterdir())
-                dirs = sum(1 for p in children if p.is_dir())
-                files = sum(1 for p in children if p.is_file())
+                dirs = files = 0
+                with os.scandir(folder) as children:
+                    for entry in children:
+                        if entry.is_dir():
+                            dirs += 1
+                        elif entry.is_file():
+                            files += 1
                 state_str = f'Finns på disk ({dirs} undermappar, {files} filer i roten)'
             except OSError:
                 state_str = 'Finns på disk'

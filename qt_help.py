@@ -156,8 +156,8 @@ class DiagnosticsDialog(QDialog):
             err_file = log_dir / 'folderforge-errors.log'
             err_file.touch(exist_ok=True)
             self._log_watcher = QFileSystemWatcher([str(log_dir), str(err_file)], self)
-            self._log_watcher.fileChanged.connect(lambda _p: self.refresh())
-            self._log_watcher.directoryChanged.connect(lambda _p: self.refresh())
+            self._log_watcher.fileChanged.connect(self._refresh_if_visible)
+            self._log_watcher.directoryChanged.connect(self._refresh_if_visible)
         except Exception:
             self._log_watcher = None
         self.timer.start(10000 if self._log_watcher is not None else 3000)
@@ -233,6 +233,11 @@ class DiagnosticsDialog(QDialog):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch(exist_ok=True)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def _refresh_if_visible(self, *_args):
+        # A hidden dialog can still receive filesystem notifications.
+        if self.isVisible():
+            self.refresh()
 
     def refresh(self):
         from logg import get_error_issues
