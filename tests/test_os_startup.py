@@ -74,3 +74,27 @@ class StartupTests(unittest.TestCase):
                 configure_autostart(True, base, system='linux')
                 target = Path(temp) / 'autostart/FolderForge.desktop'
                 sync.assert_called_once_with(target)
+
+    def test_registry_backend_creates_missing_user_run_key(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, Mock
+        import os_startup
+        key = MagicMock()
+        api = SimpleNamespace(HKEY_CURRENT_USER='user', KEY_SET_VALUE=2, KEY_READ=1, REG_SZ=1,
+                              CreateKeyEx=Mock(return_value=key), SetValueEx=Mock(),
+                              QueryValueEx=Mock(return_value=('command', 1)))
+        with patch.dict(sys.modules, {'winreg': api}):
+            self.assertTrue(os_startup._WinregBackend().write('run-key', 'FolderForge', 'command'))
+        api.CreateKeyEx.assert_called_once_with('user', 'run-key', 0, 3)
+        api.SetValueEx.assert_called_once()
+
+    def test_missing_registry_key_counts_as_already_disabled(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import os_startup
+        api = SimpleNamespace(HKEY_CURRENT_USER='user', KEY_SET_VALUE=2,
+                              OpenKey=Mock(side_effect=FileNotFoundError()))
+        with patch.dict(sys.modules, {'winreg': api}):
+            self.assertTrue(os_startup._WinregBackend().delete('run-key', 'FolderForge'))

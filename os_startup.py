@@ -79,8 +79,10 @@ class _WinregBackend:
     def write(self, key_path: str, value_name: str, command: str) -> bool:
         import winreg
         try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0,
-                                winreg.KEY_SET_VALUE | winreg.KEY_READ) as k:
+            # A clean user profile may not have the Run key yet. Create only
+            # this per-user key; do not fall back to machine-wide privileges.
+            with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, key_path, 0,
+                                    winreg.KEY_SET_VALUE | winreg.KEY_READ) as k:
                 winreg.SetValueEx(k, value_name, 0, winreg.REG_SZ, command)
                 # VERIFY-AFTER-WRITE: läs tillbaka inom samma nyckelhantering
                 back, _kind = winreg.QueryValueEx(k, value_name)
@@ -99,6 +101,8 @@ class _WinregBackend:
                 except FileNotFoundError:
                     return True            # redan borta = önskat läge
                 return self.read(key_path, value_name) is None
+        except FileNotFoundError:
+            return True  # Hela Run-nyckeln saknas; ingen post kan finnas där.
         except OSError as exc:
             logger.error("Kunde inte ta bort autostart: %s", exc)
             return False

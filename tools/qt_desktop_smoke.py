@@ -75,10 +75,15 @@ def main():
                 command_line = f'"{launcher}" "--tray"'
                 try:
                     ok, stored = os_startup.write_autostart_entry(name, command_line)
-                    assert ok and stored == command_line, 'Autostart registry write/readback failed'
+                    assert ok and stored == command_line, f'Autostart registry write/readback failed: {stored!r}'
                     subprocess.Popen(stored, cwd=root, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
                 finally:
-                    assert os_startup.delete_autostart_entry(name), 'Temporary autostart registry entry not removed'
+                    original_error = sys.exc_info()[0] is not None
+                    removed = os_startup.delete_autostart_entry(name)
+                    if not removed:
+                        print('Temporary autostart registry entry could not be verified as removed', flush=True)
+                        if not original_error:
+                            raise AssertionError('Temporary autostart registry entry not removed')
             elif sys.platform == 'darwin':
                 import plistlib
                 with patch('os_startup.Path.home', return_value=root):
