@@ -1,7 +1,7 @@
-# FolderForge v0.0.21
+# FolderForge v0.0.22
 
-- Säkrare automatisk uppdateringsomstart: en hjälpprocess förbereds innan appen stängs och väntar på att instanslåset frigörs.
-- Autostart kontrollerar startfilen, verifierar registrering på Linux/macOS och rapporterar misslyckad avregistrering på Windows.
-- Utökat skrivbordstest för faktisk automatisk omstart och skydd av öppet projektarbete.
+- Kopiera dagens daterade poster från alla tre app-loggar, inklusive dagens åtgärdade fel och stackspårningar.
+- Omstartshjälpen måste bekräfta att den är redo innan appen avslutas.
+- Skrivbordstester kör den registrerade autostartens kommando i en isolerad testmiljö och testar faktisk automatisk uppdateringsomstart.
 
-Hämta **FolderForge-v0.0.21-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).
+Hämta **FolderForge-v0.0.22-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).

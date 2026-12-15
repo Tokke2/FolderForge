@@ -88,6 +88,75 @@ def collect_active_logs(folder=None, *, max_bytes=MAX_CLIPBOARD_LOG_BYTES):
     return '\n\n'.join(sections)
 
 
+_LOG_ENTRY_START = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:[,.]\d+)?\s')
+
+
+def collect_today_logs(folder=None, *, today=None, max_bytes=MAX_CLIPBOARD_LOG_BYTES):
+    """Copy today's dated entries, including continuation lines and resolved errors.
+
+    No guessing dates for a leading undated fragment. Read all sources under the
+    shared log lock and never replace the clipboard with a truncated result.
+    """
+    folder = Path(folder) if folder is not None else LOG_DIR
+    today = local_today() if today is None else today
+    if not isinstance(today, date) or not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes < 1:
+        raise ValueError('Ogiltigt datum eller storleksgräns för loggar')
+    if not folder.is_dir() or _is_unsafe_link(folder):
+        raise OSError('Loggmappen saknas eller är en länk; kopiering avbruten')
+    sections, total, found = [], 0, 0
+    with _locked_logs(folder):
+        paths = [folder / name for name in ACTIVE_LOG_NAMES]
+        for name in ACTIVE_LOG_NAMES:
+            paths.extend(sorted(folder.glob(name + '.[0-9]*')))
+        # These locations can contain today's records after archival or a
+        # confirmed resolution. Never follow an archive directory symlink.
+        for sub in ('archive', 'resolved-errors'):
+            parent = folder / sub
+            day_dir = parent / today.isoformat()
+            for directory in (parent, day_dir):
+                if _is_unsafe_link(directory):
+                    raise OSError(f'Loggarkivet {directory.name} är en länk; kopiering avbruten')
+            if day_dir.is_dir():
+                paths.extend(sorted(day_dir.glob('*.log')))
+        for path in paths:
+            try:
+                stat = path.lstat()
+            except FileNotFoundError:
+                if path.parent == folder and path.name in ACTIVE_LOG_NAMES:
+                    sections.append(f'=== logs/{path.name} ===\n[Loggfilen saknas]')
+                continue
+            if path.is_symlink() or getattr(stat, 'st_file_attributes', 0) & 0x400:
+                raise OSError(f'Loggfilen {path.name} är en länk; kopiering avbruten')
+            if not path.is_file():
+                raise OSError(f'Loggfilen {path.name} är inte en vanlig fil')
+            found += 1
+            selected, active, undated, seen_header = [], False, False, False
+            try:
+                with path.open('r', encoding='utf-8', newline='') as stream:
+                    for line in stream:
+                        if _LOG_ENTRY_START.match(line):
+                            seen_header = True
+                            active = line[:10] == today.isoformat()
+                        elif not seen_header and line.strip():
+                            # Unknown initial fragments cannot safely be attributed to today.
+                            undated = True
+                        if active:
+                            total += len(line.encode('utf-8'))
+                            if total > max_bytes:
+                                raise ValueError('Dagens loggar är för stora för urklipp. Använd Exportera ZIP i stället; inget har kopierats.')
+                            selected.append(line)
+            except UnicodeDecodeError as exc:
+                raise ValueError(f'Loggfilen {path.name} kan inte läsas som UTF-8; inget har kopierats.') from exc
+            if selected or undated or path.parent == folder and path.name in ACTIVE_LOG_NAMES:
+                content = ''.join(selected) or '[Inga daterade poster från idag]'
+                if undated:
+                    content += '\n[Odaterad inledande text utelämnad; datum kan inte fastställas]'
+                sections.append(f'=== logs/{path.relative_to(folder).as_posix()} ===\n{content}')
+        if not found:
+            raise FileNotFoundError('Inga loggfiler hittades.')
+    return f'FolderForge – loggar för {today.isoformat()} (lokalt datum)\n\n' + '\n\n'.join(sections)
+
+
 # Vanliga loggar arkiveras per lokalt kalenderdatum och rensas efter 7 dagar.
 # Aktiva/olösta fel i folderforge-errors.log roteras eller raderas aldrig bort.
 _file_lock = threading.RLock()

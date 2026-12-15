@@ -345,7 +345,7 @@ def main():
                 actions.reflow(force=True)
                 assert actions.columns == len(actions.controls)
             assert callable(getattr(diagnostics, 'resolve_all', None))
-            assert any('Kopiera aktuella loggar' in b.text() for b in diagnostics.findChildren(QPushButton))
+            assert any('Kopiera dagens loggar' in b.text() for b in diagnostics.findChildren(QPushButton))
             clipboard = QApplication.clipboard()
             clipboard.setText('tidigare innehåll')
             with patch('qt_help.QMessageBox.question', return_value=QMessageBox.No):
@@ -353,10 +353,12 @@ def main():
             assert clipboard.text() == 'tidigare innehåll'
             logfiles = root / 'logs'
             logfiles.mkdir(exist_ok=True)
+            from datetime import datetime
+            stamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             for filename, content in [('folderforge.log', 'apptext åäö'),
                                       ('folderforge-update.log', 'uppdateringstext'),
                                       ('folderforge-errors.log', 'feltext')]:
-                (logfiles / filename).write_text(content, encoding='utf-8')
+                (logfiles / filename).write_text(stamp + ' INFO ' + content + '\n', encoding='utf-8')
             with patch('qt_help.QMessageBox.question', return_value=QMessageBox.Yes), \
                  patch('qt_help.QMessageBox.information'):
                 diagnostics.copy_logs()
@@ -366,7 +368,7 @@ def main():
             clipboard.setText('behåll vid fel')
             with patch('qt_help.QMessageBox.question', return_value=QMessageBox.Yes), \
                  patch('qt_help.QMessageBox.warning') as warning, \
-                 patch('logg.collect_active_logs', side_effect=OSError('kan inte läsa')):
+                 patch('logg.collect_today_logs', side_effect=OSError('kan inte läsa')):
                 diagnostics.copy_logs()
             warning.assert_called_once()
             assert clipboard.text() == 'behåll vid fel'

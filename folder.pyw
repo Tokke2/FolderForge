@@ -5973,23 +5973,23 @@ class FolderForgeApp(_DnDCTkBase):
 
         def copy_active_logs():
             if not messagebox.askyesno(
-                "Kopiera aktuella loggar?",
-                "De tre aktuella loggarna kopieras till urklipp; arkiverade loggar ingår inte.\n\n"
+                "Kopiera dagens loggar?",
+                "Dagens daterade poster från de tre app-loggarna kopieras, även dagens arkiverade och åtgärdade fel. Odaterad inledande text kan inte tidsbestämmas och utelämnas.\n\n"
                 "Loggar kan innehålla personliga sökvägar, projektnamn och feltexter. "
                 "Granska texten innan du delar den. Ingenting skickas automatiskt.", parent=win,
             ):
                 return
             try:
-                from logg import collect_active_logs
-                text = collect_active_logs()
+                from logg import collect_today_logs
+                text = collect_today_logs()
                 self.clipboard_clear()
                 self.clipboard_append(text)
             except (OSError, ValueError, RuntimeError, tk.TclError) as exc:
                 messagebox.showerror("Kunde inte kopiera loggar", str(exc), parent=win)
                 return
-            messagebox.showinfo("Loggar kopierade", "De aktuella loggarna finns i urklipp. Granska dem innan du delar dem.", parent=win)
+            messagebox.showinfo("Loggar kopierade", "Dagens loggar finns i urklipp. Granska dem innan du delar dem.", parent=win)
 
-        ctk.CTkButton(footer, text="Kopiera aktuella loggar…", command=copy_active_logs).pack(fill="x", padx=15, pady=5)
+        ctk.CTkButton(footer, text="Kopiera dagens loggar…", command=copy_active_logs).pack(fill="x", padx=15, pady=5)
         resolve_button = ctk.CTkButton(footer, text="Markera valt fel åtgärdat", command=resolve, state="disabled")
         resolve_button.pack(fill="x", padx=15, pady=5)
         ctk.CTkButton(footer, text="Uppdatera listan", command=refresh).pack(side="left", padx=10, pady=10)

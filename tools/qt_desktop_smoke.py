@@ -64,11 +64,37 @@ def main():
                         raise
                     time.sleep(.025)
         def launch():
+            # Exercise the exact command stored by autostart in an isolated
+            # configuration. This simulates execution, not an actual OS login.
+            import os_startup
+            from unittest.mock import patch
             if os.name == 'nt':
-                args = ['wscript.exe', str(root / 'Starta-FolderForge.vbs')]
+                import uuid
+                name = 'FolderForgeSmoke_' + uuid.uuid4().hex
+                launcher = updater.ensure_launcher(root, Path(sys.executable), root / 'Icon/projektmapp.ico')
+                command_line = f'"{launcher}" "--tray"'
+                try:
+                    ok, stored = os_startup.write_autostart_entry(name, command_line)
+                    assert ok and stored == command_line, 'Autostart registry write/readback failed'
+                    subprocess.Popen(stored, cwd=root, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                finally:
+                    assert os_startup.delete_autostart_entry(name), 'Temporary autostart registry entry not removed'
+            elif sys.platform == 'darwin':
+                import plistlib
+                with patch('os_startup.Path.home', return_value=root):
+                    assert os_startup.configure_autostart(True, root, system='darwin')['ok']
+                    path = root / 'Library/LaunchAgents/se.folderforge.autostart.plist'
+                    args = plistlib.loads(path.read_bytes())['ProgramArguments']
+                    subprocess.Popen(args, cwd=root, env=env)
+                    assert os_startup.configure_autostart(False, root, system='darwin')['ok']
             else:
-                args = ['/bin/sh', str(root / 'Starta-FolderForge.sh')]
-            subprocess.Popen(args, cwd=root, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                import shlex
+                with patch.dict(os.environ, XDG_CONFIG_HOME=str(root / 'xdg')):
+                    assert os_startup.configure_autostart(True, root, system='linux')['ok']
+                    path = root / 'xdg/autostart/FolderForge.desktop'
+                    line = next(line for line in path.read_text(encoding='utf-8').splitlines() if line.startswith('Exec='))
+                    subprocess.Popen(shlex.split(line[5:].replace('%%', '%')), cwd=root, env=env)
+                    assert os_startup.configure_autostart(False, root, system='linux')['ok']
         launch()
         status = wait(lambda s: s.get('tray') and not s.get('visible'), 'Default hidden Qt startup failed')
         current_pid = status['pid']

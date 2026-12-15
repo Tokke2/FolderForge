@@ -131,7 +131,7 @@ class DiagnosticsDialog(QDialog):
 
         action_row_2 = ResponsiveActions()
         for title, callback in [
-            ('Kopiera aktuella loggar…', self.copy_logs),
+            ('Kopiera dagens loggar…', self.copy_logs),
             ('Öppna fellogg', self._open_error_log),
             ('Öppna applogg', self._open_app_log),
             ('Start-/systemkontroll', self.system_check),
@@ -224,23 +224,23 @@ class DiagnosticsDialog(QDialog):
         return Path(BASE_DIR)
 
     def copy_logs(self):
-        from logg import collect_active_logs
+        from logg import collect_today_logs
         if QMessageBox.question(
-            self, 'Kopiera aktuella loggar?',
-            'De tre aktuella loggarna kopieras till urklipp. Arkiverade loggar ingår inte.\n\n'
+            self, 'Kopiera dagens loggar?',
+            'Dagens daterade poster från de tre app-loggarna kopieras, även dagens arkiverade och åtgärdade fel. Odaterad inledande text kan inte tidsbestämmas och utelämnas.\n\n'
             'Loggar kan innehålla personliga sökvägar, projektnamn och feltexter. '
             'Granska texten innan du delar den. Ingenting skickas automatiskt.',
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         ) != QMessageBox.Yes:
             return
         try:
-            text = collect_active_logs(self._base_dir() / 'logs')
+            text = collect_today_logs(self._base_dir() / 'logs')
             QApplication.clipboard().setText(text)
         except (OSError, ValueError, RuntimeError) as exc:
             QMessageBox.warning(self, 'Kunde inte kopiera loggar', str(exc))
             return
         QMessageBox.information(self, 'Loggar kopierade',
-                                'De aktuella loggarna finns nu i urklipp. Granska dem innan du delar dem.')
+                                'Dagens loggar finns nu i urklipp. Granska dem innan du delar dem.')
 
     def _open_error_log(self):
         path = self._base_dir() / 'logs/folderforge-errors.log'

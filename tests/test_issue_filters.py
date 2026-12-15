@@ -119,17 +119,17 @@ class IssueFilterTests(unittest.TestCase):
 
     def test_copy_logs_requires_consent_and_preserves_clipboard_on_read_error(self):
         self.ns['messagebox'].askyesno.return_value = False
-        with patch.object(logg, 'collect_active_logs') as collect:
-            self.button('Kopiera aktuella loggar').invoke()
+        with patch.object(logg, 'collect_today_logs') as collect:
+            self.button('Kopiera dagens loggar').invoke()
         collect.assert_not_called()
         self.app.clipboard_clear.assert_not_called()
         self.ns['messagebox'].askyesno.return_value = True
-        with patch.object(logg, 'collect_active_logs', side_effect=OSError('kan inte läsa')):
-            self.button('Kopiera aktuella loggar').invoke()
+        with patch.object(logg, 'collect_today_logs', side_effect=OSError('kan inte läsa')):
+            self.button('Kopiera dagens loggar').invoke()
         self.app.clipboard_clear.assert_not_called()
         self.ns['messagebox'].showerror.assert_called_once()
-        with patch.object(logg, 'collect_active_logs', return_value='all loggtext'):
-            self.button('Kopiera aktuella loggar').invoke()
+        with patch.object(logg, 'collect_today_logs', return_value='all loggtext'):
+            self.button('Kopiera dagens loggar').invoke()
         self.app.clipboard_clear.assert_called_once()
         self.app.clipboard_append.assert_called_once_with('all loggtext')
 

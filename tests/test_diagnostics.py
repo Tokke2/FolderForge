@@ -371,3 +371,70 @@ class HotkeyTests(unittest.TestCase):
         app = SimpleNamespace(pressed_keys_for_recording={'ctrl', 'm'}, hotkey_listener=None, _cancel_hotkey_rec=Mock())
         ns['_save_hotkey_rec'](app)
         ns['atomic_write_json'].assert_not_called()
+
+
+class TodayLogCopyTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.folder = Path(self.temp.name)
+        from datetime import date
+        self.today = date(2026, 11, 4)
+
+    def file(self, name, text):
+        path = self.folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8', newline='')
+        return path
+
+    def collect(self, **kwargs):
+        return logg.collect_today_logs(self.folder, today=self.today, **kwargs)
+
+    def test_all_three_and_resolved_and_rotated_today_only_with_tracebacks(self):
+        self.file('folderforge.log', '2026-11-03 23:59:59 INFO yesterday\nold detail\n'
+                  '2026-11-04 00:00:01 INFO start\ncontinuation\n2026-11-05 00:00:00 INFO tomorrow\n')
+        self.file('folderforge-update.log', '2026-11-04 12:00:00 INFO update\n')
+        self.file('folderforge-errors.log', '2026-11-02 12:00:00 ERROR old\nold trace\n'
+                  '2026-11-04 13:00:00 ERROR failure\nTraceback (most recent call last):\n  bad()\nValueError: test\n')
+        self.file('folderforge.log.1', '2026-11-04 14:00:00 INFO rotated\n')
+        self.file('archive/2026-11-04/folderforge-late.log', '2026-11-04 15:00:00 INFO archived\n')
+        self.file('resolved-errors/2026-11-04/a.log', '2026-11-03 16:00:00 ERROR old resolved\n'
+                  '2026-11-04 16:00:00 ERROR resolved today\n  full stack\n')
+        self.file('archive/2026-11-03/old.log', '2026-11-03 09:00:00 INFO outside\n')
+        text = self.collect()
+        for expected in ('start\ncontinuation', 'update', 'failure\nTraceback', 'ValueError: test',
+                         'rotated', 'archived', 'resolved today\n  full stack'):
+            self.assertIn(expected, text)
+        for forbidden in ('yesterday', 'old detail', 'tomorrow', 'ERROR old', 'old trace', 'outside'):
+            self.assertNotIn(forbidden, text)
+        self.assertIn('2026-11-04 (lokalt datum)', text)
+
+    def test_undated_text_is_not_guessed_and_is_disclosed(self):
+        self.file('folderforge-errors.log', 'okänd tidigare rad\n2026-11-04 10:00:00 ERROR today\nstack\n')
+        text = self.collect()
+        self.assertNotIn('okänd tidigare rad', text)
+        self.assertIn('Odaterad inledande text utelämnad', text)
+        self.assertIn('today\nstack', text)
+
+    def test_limit_is_based_on_selected_text_and_never_truncates(self):
+        self.file('folderforge-errors.log', '2026-11-03 09:00:00 ERROR ' + 'x' * 1000 + '\n'
+                  '2026-11-04 10:00:00 ERROR today\n')
+        self.assertIn('today', self.collect(max_bytes=50))
+        with self.assertRaisesRegex(ValueError, 'för stora'):
+            self.collect(max_bytes=10)
+
+    def test_symlink_in_archive_is_rejected(self):
+        source = self.file('private.txt', '2026-11-04 10:00:00 ERROR private\n')
+        path = self.folder / 'resolved-errors/2026-11-04/a.log'
+        path.parent.mkdir(parents=True)
+        try:
+            path.symlink_to(source)
+        except (NotImplementedError, OSError):
+            self.skipTest('Symlinks unavailable')
+        with self.assertRaisesRegex(OSError, 'länk'):
+            self.collect()
+
+    def test_bad_utf8_does_not_copy_partial_text(self):
+        (self.folder / 'folderforge.log').write_bytes(bytes([255]))
+        with self.assertRaisesRegex(ValueError, 'UTF-8'):
+            self.collect()

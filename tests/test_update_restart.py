@@ -143,3 +143,12 @@ class RestartHandoffTests(unittest.TestCase):
         with patch('updater.subprocess.Popen', side_effect=OSError('denied')):
             with self.assertRaisesRegex(OSError, 'denied'):
                 updater.prepare_restart_handoff(Path.cwd(), __import__('sys').executable)
+
+    def test_helper_import_failure_does_not_signal_shutdown(self):
+        import sys
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            (base / 'updater.py').write_text('raise ImportError("broken helper")\n', encoding='utf-8')
+            with self.assertRaisesRegex(OSError, 'inte redo'):
+                updater.prepare_restart_handoff(base, sys.executable)
+            self.assertFalse((base / 'started').exists())
