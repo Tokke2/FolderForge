@@ -37,7 +37,7 @@ class DiagnosticsTests(unittest.TestCase):
                     'folderforge-update.log': 'uppdatering\nextra rad\n',
                     'folderforge-errors.log': 'fel och spårning\n'}
         for name, content in expected.items():
-            (self.logs / name).write_text(content, encoding='utf-8')
+            (self.logs / name).write_text(content, encoding='utf-8', newline='')
         archived = self.logs / 'archive' / '2026-11-01'
         archived.mkdir(parents=True)
         (archived / 'old.log').write_text('arkiv ska inte tas med')

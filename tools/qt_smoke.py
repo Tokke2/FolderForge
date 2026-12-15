@@ -339,7 +339,9 @@ def main():
                 actions.resize(240, 200)
                 actions.reflow(force=True)
                 assert actions.columns < len(actions.controls), 'Actions should wrap on small screens'
-                actions.resize(1800, 200)
+                required = max(b.sizeHint().width() for b in actions.controls) * len(actions.controls)
+                required += 6 * (len(actions.controls) - 1)
+                actions.resize(max(1800, required + 30), 200)
                 actions.reflow(force=True)
                 assert actions.columns == len(actions.controls)
             assert callable(getattr(diagnostics, 'resolve_all', None))
