@@ -399,7 +399,8 @@ def run(window_factory=None, production=False):
             stop = start_updates(ROOT, APP_VERSION)
         from cache_cleanup import start_cleanup
         cleanup = start_cleanup(ROOT)
-        from updater import confirm_startup, pending_ready_for_restart
+        from updater import confirm_startup, pending_ready_for_restart, prepare_restart_handoff
+        restart_handoff = [None]
         log = logging.getLogger('qt.update')
         attempts = [0]
         def acknowledge():
@@ -429,7 +430,13 @@ def run(window_factory=None, production=False):
         restart_timer.setTimerType(Qt.CoarseTimer)
         def restart_if_safe():
             if hasattr(window, 'can_restart') and window.can_restart() and pending_ready_for_restart(ROOT):
+                try:
+                    restart_handoff[0] = prepare_restart_handoff(ROOT, sys.executable)
+                except Exception:
+                    log.exception('Kunde inte förbereda automatisk omstart; appen fortsätter och försöker igen')
+                    return
                 log.info('Uppdatering klar; säker dold Qt-omstart begärd')
+                restart_timer.stop()
                 app.exit(71)
         restart_timer.timeout.connect(restart_if_safe)
         restart_timer.start(2000)
@@ -449,6 +456,7 @@ def run(window_factory=None, production=False):
                     action = command.get('action')
                     if action == 'restore': window.restore()
                     elif action == 'project-dialog': window.open_project()
+                    elif action == 'edit-project-name' and window.dialog: window.dialog.name.setText('Osparat test')
                     elif action == 'close-project-dialog' and window.dialog: window.dialog.reject()
                     elif action == 'close-main': window.close()
                     elif action == 'minimize-main': window.showMinimized()
@@ -457,6 +465,7 @@ def run(window_factory=None, production=False):
                 atomic_write_json(status_path, dict(pid=os.getpid(), visible=window.isVisible(),
                     tray=tray.isVisible(), gui='qt', tk_loaded='tkinter' in sys.modules,
                     dialog=bool(dialog and dialog.isVisible()),
+                    project_name=dialog.name.text() if dialog and dialog.isVisible() else None,
                     project_focused=bool(dialog and dialog.isVisible() and app.focusWidget() is dialog.name)), backup=False)
             smoke_timer = QTimer(window)
             smoke_timer.timeout.connect(smoke_tick)
@@ -472,11 +481,7 @@ def run(window_factory=None, production=False):
         tray.hide()
         release()
     if production and result == 71:
-        import subprocess
-        exe = Path(sys.executable)
-        if os.name == 'nt' and exe.with_name('pythonw.exe').is_file():
-            exe = exe.with_name('pythonw.exe')
-        subprocess.Popen([str(exe), str(ROOT / 'folder.pyw'), '--tray'], cwd=ROOT,
-                         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), close_fds=True)
+        # Only signal the already-started helper after releasing the instance lock.
+        restart_handoff[0].stdin.close()
         return 0
     return result

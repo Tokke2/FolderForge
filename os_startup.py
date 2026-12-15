@@ -390,8 +390,10 @@ def delete_startup_shortcut(
 ) -> bool:
     """Ta bort både .lnk och .bat ur startup-mappen. Kastar aldrig."""
     folder = Path(startup_dir) if startup_dir else get_startup_folder()
-    if folder is None or not folder.exists():
-        return True                                   # inget att ta bort
+    if folder is None:
+        return False  # Okänd plats: en kvarvarande genväg kan inte uteslutas.
+    if not folder.exists():
+        return True
     slug = re.sub(r"[^A-Za-z0-9_\-]+", "_", str(app_name)).strip("_") or "App"
     removed_any = True
     for ext in (".lnk", ".bat"):
@@ -585,10 +587,13 @@ def disable_autostart_all_methods(
     try:
         deleter = reg_deleter or globals().get("delete_autostart_entry")
         if deleter is not None:
-            deleter(app_name)
-            resultat["methods"]["registry"] = {"ok": True, "detail": "raderad"}
+            ok = bool(deleter(app_name))
+            resultat["methods"]["registry"] = {"ok": ok, "detail": "raderad" if ok else "kunde inte raderas"}
+            if not ok:
+                resultat["ok"] = False
         else:
-            resultat["methods"]["registry"] = {"ok": True, "detail": "saknad backend"}
+            resultat["methods"]["registry"] = {"ok": False, "detail": "saknad backend"}
+            resultat["ok"] = False
     except Exception as exc:
         resultat["methods"]["registry"] = {"ok": False, "detail": f"kastade: {exc}"}
         resultat["ok"] = False
@@ -646,6 +651,8 @@ def configure_autostart(enabled, base=BASE_DIR, system=None):
     if target.is_symlink() or target.parent.is_symlink():
         raise ValueError('Symbolisk länk i autostartplatsen; ingen ändring görs')
     if enabled:
+        if not (base / 'Starta-FolderForge.sh').is_file():
+            raise FileNotFoundError('Startfilen saknas. Autostart har inte ändrats.')
         import tempfile
         target.parent.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix='.folderforge-', dir=target.parent)
@@ -655,10 +662,17 @@ def configure_autostart(enabled, base=BASE_DIR, system=None):
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, target)
+            _fsync_dir(target)
+            if target.read_bytes() != content:
+                raise OSError('Autostartfilen kunde inte verifieras efter skrivning.')
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)
     else:
         target.unlink(missing_ok=True)
+        if target.exists() or target.is_symlink():
+            raise OSError('Autostartfilen finns fortfarande kvar.')
+        if target.parent.exists():
+            _fsync_dir(target)
     return {'ok': True, 'methods': {'os_login': {'ok': True,
-            'detail': ('Aktiverad för nästa inloggning: ' if enabled else 'Avaktiverad: ') + str(target)}}}
+            'detail': ('Registrerad för nästa inloggning: ' if enabled else 'Avaktiverad: ') + str(target)}}}

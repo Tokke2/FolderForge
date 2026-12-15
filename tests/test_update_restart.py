@@ -110,3 +110,36 @@ class UpdateRestartTests(unittest.TestCase):
         self.assertLess(tail.index('_instance_lock.release()'), tail.index('os.execv('))
         self.assertIn('"--tray"', tail)
         self.assertNotIn('shell=True', tail)
+
+
+class RestartHandoffTests(unittest.TestCase):
+    def test_real_helper_waits_for_release_then_launches_app(self):
+        import shutil
+        import sys
+        import time
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            shutil.copy2(Path(updater.__file__), base / 'updater.py')
+            (base / 'folder.pyw').write_text("from pathlib import Path\nPath('started').write_text('ready')\n", encoding='utf-8')
+            helper = updater.prepare_restart_handoff(base, sys.executable)
+            try:
+                time.sleep(1)
+                self.assertIsNone(helper.poll(), 'helper exited before release')
+                self.assertFalse((base / 'started').exists())
+                helper.stdin.close()
+                self.assertEqual(helper.wait(timeout=20), 0)
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline and not (base / 'started').exists():
+                    time.sleep(.05)
+                self.assertEqual((base / 'started').read_text(), 'ready')
+            finally:
+                if helper.poll() is None:
+                    helper.terminate()
+                    helper.wait(timeout=10)
+                if not helper.stdin.closed:
+                    helper.stdin.close()
+
+    def test_spawn_failure_is_reported_to_running_app(self):
+        with patch('updater.subprocess.Popen', side_effect=OSError('denied')):
+            with self.assertRaisesRegex(OSError, 'denied'):
+                updater.prepare_restart_handoff(Path.cwd(), __import__('sys').executable)
