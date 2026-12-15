@@ -1,7 +1,6 @@
-# FolderForge v0.0.22
+# FolderForge v0.0.23
 
-- Kopiera dagens daterade poster från alla tre app-loggar, inklusive dagens åtgärdade fel och stackspårningar.
-- Omstartshjälpen måste bekräfta att den är redo innan appen avslutas.
-- Skrivbordstester kör den registrerade autostartens kommando i en isolerad testmiljö och testar faktisk automatisk uppdateringsomstart.
+- Kopiera dagens loggposter tillsammans med alla kvarvarande olösta fel, även äldre och odaterade, direkt från felsökningen.
+- Dagens arkiverade och åtgärdade fel ingår; äldre vanliga loggposter hålls utanför.
 
-Hämta **FolderForge-v0.0.22-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).
+Hämta **FolderForge-v0.0.23-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).

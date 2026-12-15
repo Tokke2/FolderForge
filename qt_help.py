@@ -131,7 +131,7 @@ class DiagnosticsDialog(QDialog):
 
         action_row_2 = ResponsiveActions()
         for title, callback in [
-            ('Kopiera dagens loggar…', self.copy_logs),
+            ('Kopiera dagens loggar och olösta fel…', self.copy_logs),
             ('Öppna fellogg', self._open_error_log),
             ('Öppna applogg', self._open_app_log),
             ('Start-/systemkontroll', self.system_check),
@@ -226,8 +226,8 @@ class DiagnosticsDialog(QDialog):
     def copy_logs(self):
         from logg import collect_today_logs
         if QMessageBox.question(
-            self, 'Kopiera dagens loggar?',
-            'Dagens daterade poster från de tre app-loggarna kopieras, även dagens arkiverade och åtgärdade fel. Odaterad inledande text kan inte tidsbestämmas och utelämnas.\n\n'
+            self, 'Kopiera dagens loggar och olösta fel?',
+            'Dagens loggposter kopieras tillsammans med samtliga kvarvarande olösta fel, även äldre och odaterade fel. Dagens arkiverade och åtgärdade fel ingår också. Odaterad inledande text i övriga loggar utelämnas.\n\n'
             'Loggar kan innehålla personliga sökvägar, projektnamn och feltexter. '
             'Granska texten innan du delar den. Ingenting skickas automatiskt.',
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
@@ -240,7 +240,7 @@ class DiagnosticsDialog(QDialog):
             QMessageBox.warning(self, 'Kunde inte kopiera loggar', str(exc))
             return
         QMessageBox.information(self, 'Loggar kopierade',
-                                'Dagens loggar finns nu i urklipp. Granska dem innan du delar dem.')
+                                'Dagens loggar och olösta fel finns nu i urklipp. Granska dem innan du delar dem.')
 
     def _open_error_log(self):
         path = self._base_dir() / 'logs/folderforge-errors.log'

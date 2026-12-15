@@ -92,10 +92,10 @@ _LOG_ENTRY_START = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:[,.]\d+)?
 
 
 def collect_today_logs(folder=None, *, today=None, max_bytes=MAX_CLIPBOARD_LOG_BYTES):
-    """Copy today's dated entries, including continuation lines and resolved errors.
+    """Copy today's logs and all remaining unresolved errors, regardless of date.
 
-    No guessing dates for a leading undated fragment. Read all sources under the
-    shared log lock and never replace the clipboard with a truncated result.
+    Undated fragments in ordinary logs cannot be assigned a day, but the entire
+    unresolved error log is included. Never return a truncated result.
     """
     folder = Path(folder) if folder is not None else LOG_DIR
     today = local_today() if today is None else today
@@ -130,31 +130,35 @@ def collect_today_logs(folder=None, *, today=None, max_bytes=MAX_CLIPBOARD_LOG_B
             if not path.is_file():
                 raise OSError(f'Loggfilen {path.name} är inte en vanlig fil')
             found += 1
+            unresolved = (path.parent == folder and
+                          (path.name == ERROR_LOG_FILE.name or
+                           re.fullmatch(re.escape(ERROR_LOG_FILE.name) + r'\.\d+', path.name)))
             selected, active, undated, seen_header = [], False, False, False
             try:
                 with path.open('r', encoding='utf-8', newline='') as stream:
                     for line in stream:
-                        if _LOG_ENTRY_START.match(line):
+                        if not unresolved and _LOG_ENTRY_START.match(line):
                             seen_header = True
                             active = line[:10] == today.isoformat()
-                        elif not seen_header and line.strip():
+                        elif not unresolved and not seen_header and line.strip():
                             # Unknown initial fragments cannot safely be attributed to today.
                             undated = True
-                        if active:
+                        if unresolved or active:
                             total += len(line.encode('utf-8'))
                             if total > max_bytes:
-                                raise ValueError('Dagens loggar är för stora för urklipp. Använd Exportera ZIP i stället; inget har kopierats.')
+                                raise ValueError('Loggarna och olösta fel är för stora för urklipp. Använd Exportera ZIP i stället; inget har kopierats.')
                             selected.append(line)
             except UnicodeDecodeError as exc:
                 raise ValueError(f'Loggfilen {path.name} kan inte läsas som UTF-8; inget har kopierats.') from exc
             if selected or undated or path.parent == folder and path.name in ACTIVE_LOG_NAMES:
-                content = ''.join(selected) or '[Inga daterade poster från idag]'
+                content = ''.join(selected) or ('[Inga kvarvarande olösta fel]' if unresolved else '[Inga daterade poster från idag]')
                 if undated:
                     content += '\n[Odaterad inledande text utelämnad; datum kan inte fastställas]'
-                sections.append(f'=== logs/{path.relative_to(folder).as_posix()} ===\n{content}')
+                label = ' – alla kvarvarande olösta fel, alla datum' if unresolved else ' – dagens poster'
+                sections.append(f'=== logs/{path.relative_to(folder).as_posix()}{label} ===\n{content}')
         if not found:
             raise FileNotFoundError('Inga loggfiler hittades.')
-    return f'FolderForge – loggar för {today.isoformat()} (lokalt datum)\n\n' + '\n\n'.join(sections)
+    return f'FolderForge – loggar för {today.isoformat()} (lokalt datum) och kvarvarande olösta fel från alla datum\n\n' + '\n\n'.join(sections)
 
 
 # Vanliga loggar arkiveras per lokalt kalenderdatum och rensas efter 7 dagar.

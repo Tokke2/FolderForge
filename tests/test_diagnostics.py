@@ -403,25 +403,56 @@ class TodayLogCopyTests(unittest.TestCase):
         self.file('archive/2026-11-03/old.log', '2026-11-03 09:00:00 INFO outside\n')
         text = self.collect()
         for expected in ('start\ncontinuation', 'update', 'failure\nTraceback', 'ValueError: test',
-                         'rotated', 'archived', 'resolved today\n  full stack'):
+                         'ERROR old\nold trace', 'rotated', 'archived', 'resolved today\n  full stack'):
             self.assertIn(expected, text)
-        for forbidden in ('yesterday', 'old detail', 'tomorrow', 'ERROR old', 'old trace', 'outside'):
+        for forbidden in ('yesterday', 'old detail', 'tomorrow', 'old resolved', 'outside'):
             self.assertNotIn(forbidden, text)
         self.assertIn('2026-11-04 (lokalt datum)', text)
 
     def test_undated_text_is_not_guessed_and_is_disclosed(self):
-        self.file('folderforge-errors.log', 'okänd tidigare rad\n2026-11-04 10:00:00 ERROR today\nstack\n')
+        self.file('folderforge.log', 'okänd tidigare rad\n2026-11-04 10:00:00 ERROR today\nstack\n')
         text = self.collect()
         self.assertNotIn('okänd tidigare rad', text)
         self.assertIn('Odaterad inledande text utelämnad', text)
         self.assertIn('today\nstack', text)
 
     def test_limit_is_based_on_selected_text_and_never_truncates(self):
-        self.file('folderforge-errors.log', '2026-11-03 09:00:00 ERROR ' + 'x' * 1000 + '\n'
+        self.file('folderforge.log', '2026-11-03 09:00:00 ERROR ' + 'x' * 1000 + '\n'
                   '2026-11-04 10:00:00 ERROR today\n')
         self.assertIn('today', self.collect(max_bytes=50))
         with self.assertRaisesRegex(ValueError, 'för stora'):
             self.collect(max_bytes=10)
+
+    def test_all_unresolved_errors_including_undated_and_old_rotated(self):
+        active = self.file('folderforge-errors.log', 'odaterat native-fel\n2026-10-01 01:02:03 ERROR tidigare\nfull spårning\n')
+        self.file('folderforge-errors.log.1', '2026-09-01 01:02:03 ERROR äldre olöst\nfortsättning\n')
+        before = active.read_bytes()
+        text = self.collect()
+        for fragment in ('odaterat native-fel', 'tidigare\nfull spårning', 'äldre olöst\nfortsättning',
+                         'alla kvarvarande olösta fel, alla datum'):
+            self.assertIn(fragment, text)
+        self.assertEqual(active.read_bytes(), before)
+        self.assertNotIn('Odaterad inledande text utelämnad', text)
+
+    def test_large_old_unresolved_errors_are_never_silently_truncated(self):
+        self.file('folderforge-errors.log', '2026-10-01 01:02:03 ERROR ' + 'x' * 100 + '\n')
+        with self.assertRaisesRegex(ValueError, 'för stora'):
+            self.collect(max_bytes=50)
+
+    def test_resolving_old_error_removes_it_but_todays_resolved_error_remains(self):
+        error_file = self.file('folderforge-errors.log',
+            '2026-10-01 10:00:00 ERROR [app:1] [MainThread] äldre åtgärdat\n'
+            '2026-11-04 11:00:00 ERROR [app:2] [MainThread] nytt åtgärdat\n'
+            '2026-10-02 12:00:00 ERROR [app:3] [MainThread] äldre olöst\n')
+        with patch.object(logg, 'ERROR_LOG_FILE', error_file), patch.object(logg, 'local_today', return_value=self.today):
+            for message in ('äldre åtgärdat', 'nytt åtgärdat'):
+                issues, digest = logg.get_error_issues()
+                issue = next(item for item in issues if item['message'] == message)
+                logg.resolve_error_issue(issue['id'], digest)
+            text = self.collect()
+        self.assertNotIn('äldre åtgärdat', text)
+        self.assertIn('nytt åtgärdat', text)
+        self.assertIn('äldre olöst', text)
 
     def test_symlink_in_archive_is_rejected(self):
         source = self.file('private.txt', '2026-11-04 10:00:00 ERROR private\n')

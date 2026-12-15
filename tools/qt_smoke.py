@@ -345,7 +345,7 @@ def main():
                 actions.reflow(force=True)
                 assert actions.columns == len(actions.controls)
             assert callable(getattr(diagnostics, 'resolve_all', None))
-            assert any('Kopiera dagens loggar' in b.text() for b in diagnostics.findChildren(QPushButton))
+            assert any('Kopiera dagens loggar och olösta fel' in b.text() for b in diagnostics.findChildren(QPushButton))
             clipboard = QApplication.clipboard()
             clipboard.setText('tidigare innehåll')
             with patch('qt_help.QMessageBox.question', return_value=QMessageBox.No):
@@ -359,11 +359,16 @@ def main():
                                       ('folderforge-update.log', 'uppdateringstext'),
                                       ('folderforge-errors.log', 'feltext')]:
                 (logfiles / filename).write_text(stamp + ' INFO ' + content + '\n', encoding='utf-8')
+            with (logfiles / 'folderforge-errors.log').open('a', encoding='utf-8') as stream:
+                stream.write('2001-01-01 00:00:00 ERROR gammalt olöst fel\nspårning\n')
+            with (logfiles / 'folderforge.log').open('a', encoding='utf-8') as stream:
+                stream.write('2001-01-01 00:00:00 INFO gammal logg\n')
             with patch('qt_help.QMessageBox.question', return_value=QMessageBox.Yes), \
                  patch('qt_help.QMessageBox.information'):
                 diagnostics.copy_logs()
             copied = clipboard.text()
-            assert all(text in copied for text in ('apptext åäö', 'uppdateringstext', 'feltext'))
+            assert all(text in copied.replace('\r\n', '\n') for text in ('apptext åäö', 'uppdateringstext', 'feltext', 'gammalt olöst fel\nspårning'))
+            assert 'gammal logg' not in copied
             assert all(name in copied for name in ('folderforge.log', 'folderforge-update.log', 'folderforge-errors.log'))
             clipboard.setText('behåll vid fel')
             with patch('qt_help.QMessageBox.question', return_value=QMessageBox.Yes), \

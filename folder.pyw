@@ -5973,8 +5973,8 @@ class FolderForgeApp(_DnDCTkBase):
 
         def copy_active_logs():
             if not messagebox.askyesno(
-                "Kopiera dagens loggar?",
-                "Dagens daterade poster från de tre app-loggarna kopieras, även dagens arkiverade och åtgärdade fel. Odaterad inledande text kan inte tidsbestämmas och utelämnas.\n\n"
+                "Kopiera dagens loggar och olösta fel?",
+                "Dagens loggposter kopieras tillsammans med samtliga kvarvarande olösta fel, även äldre och odaterade fel. Dagens arkiverade och åtgärdade fel ingår också. Odaterad inledande text i övriga loggar utelämnas.\n\n"
                 "Loggar kan innehålla personliga sökvägar, projektnamn och feltexter. "
                 "Granska texten innan du delar den. Ingenting skickas automatiskt.", parent=win,
             ):
@@ -5987,9 +5987,9 @@ class FolderForgeApp(_DnDCTkBase):
             except (OSError, ValueError, RuntimeError, tk.TclError) as exc:
                 messagebox.showerror("Kunde inte kopiera loggar", str(exc), parent=win)
                 return
-            messagebox.showinfo("Loggar kopierade", "Dagens loggar finns i urklipp. Granska dem innan du delar dem.", parent=win)
+            messagebox.showinfo("Loggar kopierade", "Dagens loggar och olösta fel finns i urklipp. Granska dem innan du delar dem.", parent=win)
 
-        ctk.CTkButton(footer, text="Kopiera dagens loggar…", command=copy_active_logs).pack(fill="x", padx=15, pady=5)
+        ctk.CTkButton(footer, text="Kopiera dagens loggar och olösta fel…", command=copy_active_logs).pack(fill="x", padx=15, pady=5)
         resolve_button = ctk.CTkButton(footer, text="Markera valt fel åtgärdat", command=resolve, state="disabled")
         resolve_button.pack(fill="x", padx=15, pady=5)
         ctk.CTkButton(footer, text="Uppdatera listan", command=refresh).pack(side="left", padx=10, pady=10)
