@@ -164,6 +164,15 @@ def main():
                 assert functional.grab().save(str(Path(evidence_dir) / 'startsida-dark.png'))
                 ws.config.theme = previous_theme
                 functional.apply_accessibility()
+                for index, filename in ((0, 'startsida-light.png'), (1, 'historik.png'),
+                                        (2, 'mallar.png'), (4, 'installningar-profiler.png')):
+                    functional.tabs.setCurrentIndex(index)
+                    if index == 4:
+                        functional.settings_subtabs.setCurrentIndex(1)
+                    QTest.qWait(100)
+                    assert functional.grab().save(str(Path(evidence_dir) / filename))
+                functional.tabs.setCurrentIndex(0)
+                functional.settings_subtabs.setCurrentIndex(0)
             functional.resize(min(650, functional.width()), min(480, functional.height()))
             manual_size = functional.size()
             functional.hide()
@@ -201,6 +210,40 @@ def main():
                 assert functional._header_wide == expected_mode, (width, functional.width(), functional._header_wide)
             functional.structure.setPlainText(previous_structure)
             functional.structure.document().setModified(False)
+            # Reflow changes spacing only: keep all profile edits, selection and
+            # history behavior intact through compact and spacious layouts.
+            saved_name = functional.settings_profile_name.text()
+            saved_root = functional.settings_profile_root.text()
+            saved_tree = functional.settings_profile_structure.toPlainText()
+            selected_profile = functional.home_profile.currentText()
+            assert functional.default_template_label.buddy() is functional.home_profile
+            assert functional.tabs.count() == 6
+            functional.settings_profile_name.setText('Osparat profilnamn')
+            functional.settings_profile_name.setModified(True)
+            functional.settings_profile_root.setText('Osparad sparplats')
+            functional.settings_profile_root.setModified(True)
+            functional.settings_profile_structure.setPlainText('Osparad mappstruktur')
+            functional.settings_profile_structure.document().setModified(True)
+            for width, height, mode in ((900, 700, 'compact'), (1300, 900, 'spacious'), (900, 700, 'compact')):
+                functional.resize(width, height)
+                QTest.qWait(50)
+                functional._update_layout_density(force=True)
+                assert functional._layout_density == mode
+                margin = functional._density_cards[0].layout().contentsMargins().left()
+                assert margin == (18 if mode == 'spacious' else 14), margin
+                assert functional.settings_profile_name.text() == 'Osparat profilnamn'
+                assert functional.settings_profile_root.text() == 'Osparad sparplats'
+                assert functional.settings_profile_structure.toPlainText() == 'Osparad mappstruktur'
+                assert functional.settings_profile_structure.document().isModified()
+                assert functional.home_profile.currentText() == selected_profile
+                assert functional.history_table.isSortingEnabled()
+                assert not functional.can_restart(), 'Unsaved profile must block restart during reflow'
+            functional.settings_profile_name.setText(saved_name)
+            functional.settings_profile_name.setModified(False)
+            functional.settings_profile_root.setText(saved_root)
+            functional.settings_profile_root.setModified(False)
+            functional.settings_profile_structure.setPlainText(saved_tree)
+            functional.settings_profile_structure.document().setModified(False)
             for width, columns in ((760, 1), (1100, 2), (500, 1)):
                 functional.resize(width, 700)
                 QTest.qWait(50)

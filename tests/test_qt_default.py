@@ -134,6 +134,19 @@ class ProductNameTests(unittest.TestCase):
 
 
 class FamiliarDesignTests(unittest.TestCase):
+    def test_layout_density_requires_room_in_both_dimensions_and_scales_with_text(self):
+        import ast
+        tree = ast.parse(Path('qt_app.py').read_text(encoding='utf-8'))
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'layout_density')
+        ns = {}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'density', 'exec'), ns)
+        density = ns['layout_density']
+        self.assertEqual(density(1100, 850, '100%'), 'spacious')
+        self.assertEqual(density(1099, 850, '100%'), 'compact')
+        self.assertEqual(density(1100, 849, '100%'), 'compact')
+        self.assertEqual(density(1100, 850, '150%'), 'compact')
+        self.assertEqual(density(1650, 1275, '150%'), 'spacious')
+
     def test_production_reuses_legacy_design_palette_and_shell(self):
         source = Path('qt_app.py').read_text(encoding='utf-8')
         for shared in ('UI_BACKGROUND[index]', 'UI_SURFACE[index]', 'UI_BORDER[index]',

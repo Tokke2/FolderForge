@@ -71,6 +71,37 @@ def button(layout, text, callback, icon_name=None, icon_registry=None):
     return result
 
 
+def layout_density(width, height, text_size):
+    """Use extra air only when both dimensions accommodate the selected text size."""
+    factor = int(text_size.rstrip('%')) / 100
+    return 'spacious' if width >= round(1100 * factor) and height >= round(850 * factor) else 'compact'
+
+
+def labeled_field(layout, caption, field):
+    """Keep each caption visually close to its field, separate from other groups."""
+    group = QVBoxLayout()
+    group.setContentsMargins(0, 0, 0, 0)
+    group.setSpacing(3)
+    heading = label(caption, 'mutedText')
+    group.addWidget(heading)
+    if isinstance(field, QWidget):
+        heading.setBuddy(field)
+        group.addWidget(field)
+    else:
+        group.addLayout(field)
+    layout.addLayout(group)
+    return heading
+
+
+def action_group(layout):
+    """Related actions remain compact, while their groups get breathing room."""
+    group = QVBoxLayout()
+    group.setContentsMargins(0, 0, 0, 0)
+    group.setSpacing(4)
+    layout.addLayout(group)
+    return group
+
+
 def card_frame():
     frame = QFrame()
     frame.setObjectName('projectCard')
@@ -99,6 +130,7 @@ def page(tabs, title):
     scroll.setWidgetResizable(True)
     scroll.setFrameShape(QFrame.NoFrame)
     widget = QWidget()
+    widget.setObjectName('contentPage')
     layout = QVBoxLayout(widget)
     layout.setContentsMargins(12, 8, 12, 8)
     layout.setSpacing(10)
@@ -634,15 +666,13 @@ class QtWindow(PreviewWindow):
             description_label = label(description, 'mutedText')
             body.addWidget(description_label)
             if caption == 'Skapa projekt':
-                self.default_template_label = label('Aktiv profil', 'mutedText')
-                body.addWidget(self.default_template_label)
                 self.home_profile = QComboBox()
                 self.home_profile.setAccessibleName('Aktiv profil på startsidan')
                 self.home_profile.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
                 self.home_profile.setMinimumContentsLength(16)
                 self.home_profile.addItems(list(workspace.templates.list_templates()))
                 self.home_profile.setCurrentText(workspace.selected_profile())
-                body.addWidget(self.home_profile)
+                self.default_template_label = labeled_field(body, 'Aktiv profil', self.home_profile)
                 self.save_root_label = label('', 'mutedText')
                 self.save_root_label.setAccessibleName('Vald profils sparplats')
                 self.save_root_label.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
@@ -665,8 +695,8 @@ class QtWindow(PreviewWindow):
         history = page(self.tabs, 'Historik')
         hist_grid = QGridLayout()
         hist_grid.setSpacing(12)
-        hist_grid.setColumnStretch(0, 3)
-        hist_grid.setColumnStretch(1, 2)
+        hist_grid.setColumnStretch(0, 2)
+        hist_grid.setColumnStretch(1, 1)
 
         hist_left, hist_left_body = card_frame()
         hist_left_body.addWidget(label('Senaste projekt', 'cardHeading'))
@@ -715,15 +745,17 @@ class QtWindow(PreviewWindow):
         hist_right_body.addWidget(label('Detaljer & åtgärder', 'cardHeading'))
         self.history_detail = label('Markera ett projekt i listan för att se sökväg och status.', 'mutedText')
         hist_right_body.addWidget(self.history_detail)
-        button(hist_right_body, 'Öppna markerad mapp', lambda: self.open_history(self.history_list.currentItem()), 'folder', self._action_icons)
-        button(hist_right_body, 'Exportera markerad mappstruktur', self.export_history, 'export', self._action_icons)
-        button(hist_right_body, 'Uppdatera listan', self.refresh_history, 'refresh', self._action_icons)
-        button(hist_right_body, 'Ta bort markerad historikpost…', lambda: self.remove_history(False), 'trash', self._action_icons)
-        button(hist_right_body, 'Rensa historiken…', lambda: self.remove_history(True), 'trash', self._action_icons)
+        project_actions = action_group(hist_right_body)
+        button(project_actions, 'Öppna markerad mapp', lambda: self.open_history(self.history_list.currentItem()), 'folder', self._action_icons)
+        button(project_actions, 'Exportera markerad mappstruktur', self.export_history, 'export', self._action_icons)
+        button(project_actions, 'Uppdatera listan', self.refresh_history, 'refresh', self._action_icons)
+        history_actions = action_group(hist_right_body)
+        button(history_actions, 'Ta bort markerad historikpost…', lambda: self.remove_history(False), 'trash', self._action_icons)
+        button(history_actions, 'Rensa historiken…', lambda: self.remove_history(True), 'trash', self._action_icons)
         hist_right_body.addStretch(1)
         hist_grid.addWidget(hist_right, 0, 1)
         history.addLayout(hist_grid, 1)
-        self._responsive_grids = [(hist_grid, hist_left, hist_right, (3, 2))]
+        self._responsive_grids = [(hist_grid, hist_left, hist_right, (2, 1))]
 
         self.template_page()
         self.export_page()
@@ -773,7 +805,13 @@ class QtWindow(PreviewWindow):
 
         self.setAcceptDrops(True)
         self.refresh_history()
+        # Only the main window's existing pages/cards are adjusted; dialogs and
+        # their in-progress fields are never rebuilt during a resize.
+        self._density_cards = self.centralWidget().findChildren(QFrame, 'projectCard')
+        self._density_pages = self.centralWidget().findChildren(QWidget, 'contentPage')
+        self._layout_density = None
         self.apply_accessibility()
+        self._update_layout_density(force=True)
         self._placement_timer = QTimer(self)
         self._placement_timer.setSingleShot(True)
         self._placement_timer.timeout.connect(self.save_placement)
@@ -1019,9 +1057,32 @@ class QtWindow(PreviewWindow):
         atomic_write_json(self.workspace.base / 'data/qt-window-placement.json',
                           dict(x=rect.x(), y=rect.y(), width=rect.width(), height=rect.height()))
 
+    def _update_layout_density(self, force=False):
+        if not hasattr(self, '_density_cards'):
+            return
+        mode = layout_density(self.width(), self.height(), self.workspace.config.text_size)
+        spacious = mode == 'spacious'
+        if not force and mode == self._layout_density:
+            return
+        for card in self._density_cards:
+            body = card.layout()
+            if body:
+                body.setContentsMargins(*(18, 14, 18, 14) if spacious else (14, 10, 14, 10))
+                body.setSpacing(10 if spacious else 6)
+        for page_widget in self._density_pages:
+            layout = page_widget.layout()
+            if layout:
+                layout.setContentsMargins(*(18, 12, 18, 12) if spacious else (12, 8, 12, 8))
+                layout.setSpacing(14 if spacious else 8)
+        self._home_grid.setSpacing(16 if spacious else 10)
+        for grid, _left, _right, _weights in self._responsive_grids:
+            grid.setSpacing(16 if spacious else 10)
+        self._layout_density = mode
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._reflow_header()
+        self._update_layout_density()
         if hasattr(self, '_footer_layout') and hasattr(self, '_minimize_button'):
             compact = self.width() >= 650
             if compact != getattr(self, '_footer_compact', None):
@@ -1394,19 +1455,16 @@ class QtWindow(PreviewWindow):
         left_body.addWidget(label('Mallar & profiler', 'cardHeading'))
         left_body.addWidget(label('Välj en profil för att redigera och spara över den direkt, '
             'eller ange ett nytt namn för att skapa en ny profil.', 'mutedText'))
-        left_body.addWidget(label('Befintlig mall / profil', 'mutedText'))
         self.templates = QComboBox()
         self.templates.addItems(list(self.workspace.templates.list_templates()))
         self.templates.setCurrentText(self.workspace.selected_profile())
-        left_body.addWidget(self.templates)
-        left_body.addWidget(label('Profilnamn', 'mutedText'))
+        labeled_field(left_body, 'Befintlig mall / profil', self.templates)
         self.template_name = QLineEdit()
         self.template_name.setPlaceholderText('Behåll namnet för att spara över, eller skriv nytt namn')
-        left_body.addWidget(self.template_name)
-        left_body.addWidget(label('Sparplats för profilen', 'mutedText'))
+        labeled_field(left_body, 'Profilnamn', self.template_name)
         self.profile_root_edit = QLineEdit()
         self.profile_root_edit.setAccessibleName('Profilens sparplats')
-        left_body.addWidget(self.profile_root_edit)
+        labeled_field(left_body, 'Sparplats för profilen', self.profile_root_edit)
 
         def choose_profile_root():
             path = QFileDialog.getExistingDirectory(self, 'Välj profilens sparplats', self.profile_root_edit.text())
@@ -1414,8 +1472,9 @@ class QtWindow(PreviewWindow):
                 self.profile_root_edit.setText(path)
                 self.profile_root_edit.setModified(True)
 
-        button(left_body, 'Välj profilens sparplats…', choose_profile_root, 'folder', self._action_icons)
-        button(left_body, 'Spara profil (mall + sparplats)', self._save_template_page_profile, 'save', self._action_icons)
+        profile_actions = action_group(left_body)
+        button(profile_actions, 'Välj profilens sparplats…', choose_profile_root, 'folder', self._action_icons)
+        button(profile_actions, 'Spara profil (mall + sparplats)', self._save_template_page_profile, 'save', self._action_icons)
 
         def set_default():
             self.default_profile.setCurrentText(self.templates.currentText())
@@ -1424,8 +1483,9 @@ class QtWindow(PreviewWindow):
                 self.settings_subtabs.setCurrentIndex(0)
             self.statusBar().showMessage('Välj standardprofil och tryck Spara inställningar')
 
-        button(left_body, 'Välj standardprofil i Inställningar…', set_default, 'settings', self._action_icons)
-        button(left_body, 'Ta bort vald profil…', self._remove_template_page_profile, 'trash', self._action_icons)
+        management_actions = action_group(left_body)
+        button(management_actions, 'Välj standardprofil i Inställningar…', set_default, 'settings', self._action_icons)
+        button(management_actions, 'Ta bort vald profil…', self._remove_template_page_profile, 'trash', self._action_icons)
         left_body.addStretch(1)
         grid.addWidget(left_card, 0, 0)
 
@@ -1551,13 +1611,11 @@ class QtWindow(PreviewWindow):
 
         storage_card, storage_body = card_frame()
         storage_body.addWidget(label('Sparplats & projektflöde', 'cardHeading'))
-        storage_body.addWidget(label('Standardprofil (reserv om senaste profil tagits bort)', 'mutedText'))
         self.default_profile = QComboBox()
         self.default_profile.setAccessibleName('Standardprofil')
         self.default_profile.addItems(list(self.workspace.templates.list_templates()))
         self.default_profile.setCurrentText(self.workspace.config.default_template)
-        storage_body.addWidget(self.default_profile)
-        storage_body.addWidget(label('Allmän sparplats (för äldre mallar utan egen profilsparplats)', 'mutedText'))
+        labeled_field(storage_body, 'Standardprofil (reserv om senaste profil tagits bort)', self.default_profile)
         root_row = QHBoxLayout()
         self.root_edit = QLineEdit(self.workspace.config.save_root)
         root_row.addWidget(self.root_edit, 1)
@@ -1568,7 +1626,7 @@ class QtWindow(PreviewWindow):
                 self.root_edit.setText(path)
 
         button(root_row, 'Välj sparplats…', choose, 'folder', self._action_icons)
-        storage_body.addLayout(root_row)
+        labeled_field(storage_body, 'Allmän sparplats (för äldre mallar utan egen profilsparplats)', root_row)
         self.open_after = QCheckBox('Öppna mappen efter skapande')
         self.open_after.setChecked(self.workspace.config.open_after_creation)
         self.plate_mode = QCheckBox('Normalisera registreringsnummer (t.ex. abc 123 → ABC123)')
@@ -1656,12 +1714,11 @@ class QtWindow(PreviewWindow):
         prof_left, prof_left_body = card_frame()
         prof_left_body.addWidget(label('Skapa & hantera profiler', 'cardHeading'))
         prof_left_body.addWidget(label('Redigera och spara över befintliga profiler, skapa nya eller ta bort profiler du inte använder.', 'mutedText'))
-        prof_left_body.addWidget(label('Utgå från befintlig profil / mall', 'mutedText'))
         self.settings_profile_picker = QComboBox()
         self.settings_profile_picker.setAccessibleName('Välj profil i Inställningar')
         self.settings_profile_picker.addItems(list(self.workspace.templates.list_templates()))
         self.settings_profile_picker.setCurrentText(self.workspace.selected_profile())
-        prof_left_body.addWidget(self.settings_profile_picker)
+        labeled_field(prof_left_body, 'Utgå från befintlig profil / mall', self.settings_profile_picker)
 
         def start_blank_profile():
             self.settings_profile_name.clear()
@@ -1672,13 +1729,11 @@ class QtWindow(PreviewWindow):
             self.settings_profile_name.setFocus()
 
         button(prof_left_body, 'Ny tom profil', start_blank_profile, 'create', self._action_icons)
-        prof_left_body.addWidget(label('Profilens namn', 'mutedText'))
         self.settings_profile_name = QLineEdit()
         self.settings_profile_name.setAccessibleName('Ny eller vald profils namn')
         self.settings_profile_name.setPlaceholderText('Behåll namnet för att spara över, eller ange nytt namn')
-        prof_left_body.addWidget(self.settings_profile_name)
+        labeled_field(prof_left_body, 'Profilens namn', self.settings_profile_name)
 
-        prof_left_body.addWidget(label('Profilens sparplats', 'mutedText'))
         prof_root_row = QHBoxLayout()
         self.settings_profile_root = QLineEdit()
         self.settings_profile_root.setAccessibleName('Sparplats för profil i Inställningar')
@@ -1691,14 +1746,16 @@ class QtWindow(PreviewWindow):
                 self.settings_profile_root.setModified(True)
 
         button(prof_root_row, 'Bläddra…', choose_settings_profile_root, 'folder', self._action_icons)
-        prof_left_body.addLayout(prof_root_row)
+        labeled_field(prof_left_body, 'Profilens sparplats', prof_root_row)
         self.settings_profile_summary = label('', 'mutedText')
         prof_left_body.addWidget(self.settings_profile_summary)
 
-        button(prof_left_body, 'Spara / spara över profil', self._save_settings_profile, 'save', self._action_icons)
-        button(prof_left_body, 'Använd som aktiv & standardprofil', self._activate_settings_profile, 'profiles', self._action_icons)
-        button(prof_left_body, 'Ta bort profil…', self._delete_settings_profile, 'trash', self._action_icons)
-        button(prof_left_body, 'Återställ borttagna standardmallar', self._restore_builtin_profiles, 'undo', self._action_icons)
+        profile_actions = action_group(prof_left_body)
+        button(profile_actions, 'Spara / spara över profil', self._save_settings_profile, 'save', self._action_icons)
+        button(profile_actions, 'Använd som aktiv & standardprofil', self._activate_settings_profile, 'profiles', self._action_icons)
+        profile_management = action_group(prof_left_body)
+        button(profile_management, 'Ta bort profil…', self._delete_settings_profile, 'trash', self._action_icons)
+        button(profile_management, 'Återställ borttagna standardmallar', self._restore_builtin_profiles, 'undo', self._action_icons)
         prof_left_body.addStretch(1)
         prof_grid.addWidget(prof_left, 0, 0)
 
@@ -1984,6 +2041,7 @@ class QtWindow(PreviewWindow):
         self.theme_toggle.setFixedWidth(round(42 * factor))
         self.theme_toggle.setToolTip('Växla till ljust tema' if dark else 'Växla till mörkt tema')
         QTimer.singleShot(0, lambda: self._reflow_header(force=True))
+        QTimer.singleShot(0, lambda: self._update_layout_density(force=True))
         QTimer.singleShot(0, lambda: self.tabs.reflow(force=True))
         QTimer.singleShot(0, lambda: self.reflow_home(force=True))
         QTimer.singleShot(0, lambda: self.reflow_secondary_pages(force=True))
