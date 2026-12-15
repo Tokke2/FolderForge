@@ -32,6 +32,48 @@ class DiagnosticsTests(unittest.TestCase):
         with self.errors.open('a', encoding='utf-8', newline='') as stream:
             stream.write(f'{day} 12:00:00 {level} [{module}:42] [MainThread] {message}\n' + detail)
 
+    def test_collect_active_logs_copies_complete_text_and_labels_each_file(self):
+        expected = {'folderforge.log': 'hela appen åäö\n',
+                    'folderforge-update.log': 'uppdatering\nextra rad\n',
+                    'folderforge-errors.log': 'fel och spårning\n'}
+        for name, content in expected.items():
+            (self.logs / name).write_text(content, encoding='utf-8')
+        archived = self.logs / 'archive' / '2026-11-01'
+        archived.mkdir(parents=True)
+        (archived / 'old.log').write_text('arkiv ska inte tas med')
+        copied = logg.collect_active_logs()
+        for name, content in expected.items():
+            self.assertIn(f'=== logs/{name} ===\n{content}', copied)
+        self.assertNotIn('arkiv ska inte tas med', copied)
+        for name, content in expected.items():
+            self.assertEqual((self.logs / name).read_text(encoding='utf-8'), content)
+
+    def test_collect_reports_missing_files_and_requires_at_least_one(self):
+        with self.assertRaises(FileNotFoundError):
+            logg.collect_active_logs()
+        self.errors.write_text('fel', encoding='utf-8')
+        text = logg.collect_active_logs()
+        self.assertEqual(text.count('[Loggfilen saknas]'), 2)
+        self.assertIn('fel', text)
+
+    def test_collect_never_silently_truncates_or_decodes_invalid_logs(self):
+        self.errors.write_text('åäö', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'för stora'):
+            logg.collect_active_logs(max_bytes=5)
+        self.errors.write_bytes(b'\xff')
+        with self.assertRaisesRegex(ValueError, 'UTF-8'):
+            logg.collect_active_logs()
+
+    def test_collect_refuses_symbolic_links(self):
+        source = self.base / 'private.txt'
+        source.write_text('do not copy')
+        try:
+            self.errors.symlink_to(source)
+        except (NotImplementedError, OSError):
+            self.skipTest('Symlinks unavailable')
+        with self.assertRaisesRegex(OSError, 'länk'):
+            logg.collect_active_logs()
+
     def test_identical_errors_grouped_with_count_first_and_last(self):
         self.write('same', day='2026-11-02')
         self.write('same')

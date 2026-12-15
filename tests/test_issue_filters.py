@@ -96,6 +96,7 @@ class IssueFilterTests(unittest.TestCase):
         node = next(n for n in app.body if isinstance(n, ast.FunctionDef) and n.name == '_show_error_issues')
         self.ns = dict(ctk=ctk, adapt_control_row=Mock(), apply_icon_to_window=Mock(), APP_ICON=Path('icon'),
                        UI_PRIMARY='primary', UI_BACKGROUND='background', UI_TEXT='text', UI_BORDER='border',
+                       tk=SimpleNamespace(TclError=RuntimeError),
                        messagebox=Mock(), dialog_layout=lambda win: (Widget(win), Widget(win)))
         exec(compile(ast.Module(body=[node], type_ignores=[]), 'issues', 'exec'), self.ns)
         self.source = Mock(return_value=([issue('A'), issue('B', 'gui', 'WARNING')], 'snapshot-1'))
@@ -104,7 +105,8 @@ class IssueFilterTests(unittest.TestCase):
             context = patch.object(logg, name, value)
             context.start()
             self.addCleanup(context.stop)
-        self.ns['_show_error_issues'](SimpleNamespace(_export_diagnostics=Mock()))
+        self.app = SimpleNamespace(_export_diagnostics=Mock(), clipboard_clear=Mock(), clipboard_append=Mock())
+        self.ns['_show_error_issues'](self.app)
         self.win = self.widgets[0]
         self.details = next(w for w in self.widgets if w.kind == 'CTkTextbox')
 
@@ -114,6 +116,22 @@ class IssueFilterTests(unittest.TestCase):
     def tick(self):
         key = next(iter(self.win.jobs))
         self.win.jobs.pop(key)()
+
+    def test_copy_logs_requires_consent_and_preserves_clipboard_on_read_error(self):
+        self.ns['messagebox'].askyesno.return_value = False
+        with patch.object(logg, 'collect_active_logs') as collect:
+            self.button('Kopiera aktuella loggar').invoke()
+        collect.assert_not_called()
+        self.app.clipboard_clear.assert_not_called()
+        self.ns['messagebox'].askyesno.return_value = True
+        with patch.object(logg, 'collect_active_logs', side_effect=OSError('kan inte läsa')):
+            self.button('Kopiera aktuella loggar').invoke()
+        self.app.clipboard_clear.assert_not_called()
+        self.ns['messagebox'].showerror.assert_called_once()
+        with patch.object(logg, 'collect_active_logs', return_value='all loggtext'):
+            self.button('Kopiera aktuella loggar').invoke()
+        self.app.clipboard_clear.assert_called_once()
+        self.app.clipboard_append.assert_called_once_with('all loggtext')
 
     def test_auto_refresh_retains_selection_and_highlight(self):
         self.button('failure A').invoke()

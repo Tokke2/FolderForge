@@ -343,6 +343,31 @@ def main():
                 actions.reflow(force=True)
                 assert actions.columns == len(actions.controls)
             assert callable(getattr(diagnostics, 'resolve_all', None))
+            assert any('Kopiera aktuella loggar' in b.text() for b in diagnostics.findChildren(QPushButton))
+            clipboard = QApplication.clipboard()
+            clipboard.setText('tidigare innehåll')
+            with patch('qt_help.QMessageBox.question', return_value=QMessageBox.No):
+                diagnostics.copy_logs()
+            assert clipboard.text() == 'tidigare innehåll'
+            logfiles = root / 'logs'
+            logfiles.mkdir(exist_ok=True)
+            for filename, content in [('folderforge.log', 'apptext åäö'),
+                                      ('folderforge-update.log', 'uppdateringstext'),
+                                      ('folderforge-errors.log', 'feltext')]:
+                (logfiles / filename).write_text(content, encoding='utf-8')
+            with patch('qt_help.QMessageBox.question', return_value=QMessageBox.Yes), \
+                 patch('qt_help.QMessageBox.information'):
+                diagnostics.copy_logs()
+            copied = clipboard.text()
+            assert all(text in copied for text in ('apptext åäö', 'uppdateringstext', 'feltext'))
+            assert all(name in copied for name in ('folderforge.log', 'folderforge-update.log', 'folderforge-errors.log'))
+            clipboard.setText('behåll vid fel')
+            with patch('qt_help.QMessageBox.question', return_value=QMessageBox.Yes), \
+                 patch('qt_help.QMessageBox.warning') as warning, \
+                 patch('logg.collect_active_logs', side_effect=OSError('kan inte läsa')):
+                diagnostics.copy_logs()
+            warning.assert_called_once()
+            assert clipboard.text() == 'behåll vid fel'
             diagnostics.system_check()
             assert 'qt_version' in diagnostics.details.toPlainText()
             diagnostics.reject()

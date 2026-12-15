@@ -20,6 +20,10 @@ Appens uppdaterare skyddar lokala inställningar, profiler, historik och projekt
 
 Donation är frivillig: **Swish 0721817177**, [PayPal](https://paypal.me/Rickard3dPrint) eller [Ko-fi](https://ko-fi.com/tokke2). QR-kod finns under **Hjälp → Donationer** i appen. Kontrollera mottagaren innan du godkänner en betalning.
 
+## Felsökning
+
+Välj **Hjälp → Felsökning och fellista → Kopiera aktuella loggar**. Granska texten innan du delar den; den kan innehålla personliga uppgifter. Arkiverade loggar ingår inte.
+
 ## Logotyp för tryck
 
 Redigerbart original: [`Icon/folderforge-print-editable.svg`](Icon/folderforge-print-editable.svg). Tryckinformation och fler vektorformat finns i [varumärkesguiden](docs/VARUMARKE_OCH_TRYCK.md).

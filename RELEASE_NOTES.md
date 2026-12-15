@@ -1,6 +1,5 @@
-# FolderForge v0.0.19
+# FolderForge v0.0.20
 
-- Lägre minnesanvändning vid export av mycket stora mappträd.
-- Tydligare hjälp vid fel och mindre bakgrundsarbete när felsökningen är dold.
+- Kopiera de tre aktuella loggarna direkt från felsökningen.
 
-Hämta **FolderForge-v0.0.19-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).
+Hämta **FolderForge-v0.0.20-komplett.zip** nedan. Vid manuell uppdatering: behåll `data/` och projektmapparna. Se [README](https://github.com/Tokke2/FolderForge#readme).

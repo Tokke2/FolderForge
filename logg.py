@@ -43,6 +43,50 @@ UPDATE_LOG_FILE: Final[Path] = LOG_DIR / "folderforge-update.log"
 ERROR_LOG_FILE: Final[Path] = LOG_DIR / "folderforge-errors.log"
 LEGACY_LOG_DIR: Final[Path] = LOG_DIR.parent / "data" / "logs"
 ARCHIVE_RETENTION_DAYS: Final[int] = 7
+ACTIVE_LOG_NAMES: Final[tuple[str, ...]] = (
+    'folderforge.log', 'folderforge-update.log', 'folderforge-errors.log',
+)
+MAX_CLIPBOARD_LOG_BYTES: Final[int] = 16 * 1024 * 1024
+
+
+def collect_active_logs(folder=None, *, max_bytes=MAX_CLIPBOARD_LOG_BYTES):
+    """Read complete current logs only; fail rather than copy a truncated result."""
+    folder = Path(folder) if folder is not None else LOG_DIR
+    if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes < 1:
+        raise ValueError('Ogiltig storleksgräns för loggar')
+    try:
+        folder_stat = folder.lstat()
+    except FileNotFoundError:
+        raise FileNotFoundError('Loggmappen finns inte ännu.') from None
+    if folder.is_symlink() or getattr(folder_stat, 'st_file_attributes', 0) & 0x400:
+        raise OSError('Loggmappen är en länk; kopiering avbruten')
+    sections, total, found = [], 0, 0
+    for name in ACTIVE_LOG_NAMES:
+        path = folder / name
+        try:
+            stat = path.lstat()
+        except FileNotFoundError:
+            sections.append(f'=== logs/{name} ===\n[Loggfilen saknas]')
+            continue
+        if path.is_symlink() or getattr(stat, 'st_file_attributes', 0) & 0x400:
+            raise OSError(f'Loggfilen {name} är en länk; kopiering avbruten')
+        if not path.is_file():
+            raise OSError(f'Loggfilen {name} är inte en vanlig fil')
+        with path.open('rb') as stream:
+            data = stream.read(max_bytes - total + 1)
+        total += len(data)
+        if total > max_bytes:
+            raise ValueError('Loggarna är för stora för urklipp. Använd Exportera ZIP i stället; inget har kopierats.')
+        try:
+            text = data.decode('utf-8')
+        except UnicodeDecodeError as exc:
+            raise ValueError(f'Loggfilen {name} kan inte läsas som UTF-8; inget har kopierats.') from exc
+        found += 1
+        sections.append(f'=== logs/{name} ===\n{text}')
+    if not found:
+        raise FileNotFoundError('Inga aktuella loggfiler hittades.')
+    return '\n\n'.join(sections)
+
 
 # Vanliga loggar arkiveras per lokalt kalenderdatum och rensas efter 7 dagar.
 # Aktiva/olösta fel i folderforge-errors.log roteras eller raderas aldrig bort.

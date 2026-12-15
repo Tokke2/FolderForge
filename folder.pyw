@@ -5971,6 +5971,25 @@ class FolderForgeApp(_DnDCTkBase):
             if not state['closed']:
                 state['job'] = win.after(2000, tick)
 
+        def copy_active_logs():
+            if not messagebox.askyesno(
+                "Kopiera aktuella loggar?",
+                "De tre aktuella loggarna kopieras till urklipp; arkiverade loggar ingår inte.\n\n"
+                "Loggar kan innehålla personliga sökvägar, projektnamn och feltexter. "
+                "Granska texten innan du delar den. Ingenting skickas automatiskt.", parent=win,
+            ):
+                return
+            try:
+                from logg import collect_active_logs
+                text = collect_active_logs()
+                self.clipboard_clear()
+                self.clipboard_append(text)
+            except (OSError, ValueError, RuntimeError, tk.TclError) as exc:
+                messagebox.showerror("Kunde inte kopiera loggar", str(exc), parent=win)
+                return
+            messagebox.showinfo("Loggar kopierade", "De aktuella loggarna finns i urklipp. Granska dem innan du delar dem.", parent=win)
+
+        ctk.CTkButton(footer, text="Kopiera aktuella loggar…", command=copy_active_logs).pack(fill="x", padx=15, pady=5)
         resolve_button = ctk.CTkButton(footer, text="Markera valt fel åtgärdat", command=resolve, state="disabled")
         resolve_button.pack(fill="x", padx=15, pady=5)
         ctk.CTkButton(footer, text="Uppdatera listan", command=refresh).pack(side="left", padx=10, pady=10)
